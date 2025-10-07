@@ -1,0 +1,146 @@
+import { useState } from "react";
+
+export default function QRGenerator({ setQueues }) {
+  
+  const [form, setForm] = useState({
+    queueName: "",
+    description: "",
+    startTime: "",
+    endTime: "",
+    avgTime: "",
+    maxTokens: "",
+    notifyType: "call",
+    priority: "normal",
+  });
+
+  const [successMessage, setSuccessMessage] = useState("");
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setForm({ ...form, [name]: value });
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+
+  const queueId = Date.now(); 
+  const newQueue = {
+    id: queueId, 
+    ...form,
+    qrValue: `${window.location.origin}/join/${queueId}`,
+  };
+
+  const savedQueues = JSON.parse(localStorage.getItem("queues") || "[]");
+  localStorage.setItem("queues", JSON.stringify([...savedQueues, newQueue]));
+
+  setQueues((prev) => [...prev, newQueue]);
+
+  setSuccessMessage(`Queue "${form.queueName}" created successfully!`);
+
+  setTimeout(() => setSuccessMessage(""), 3000);
+
+  setForm({ ...initialFormState });
+  };
+
+  return (
+    <div>
+      <h2 className="text-2xl font-semibold mb-6">Generate QR Queue</h2>
+
+      {successMessage && (
+        <div className="bg-green-500 text-white px-4 py-2 rounded-md mb-4">
+          {successMessage}
+        </div>
+      )}
+
+      <form
+        onSubmit={handleSubmit}
+        className="bg-white p-6 rounded-xl shadow-md space-y-4"
+      >
+        <input
+          type="text"
+          name="queueName"
+          value={form.queueName}
+          onChange={handleChange}
+          placeholder="Queue Name"
+          className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
+          required
+        />
+        <textarea
+          name="description"
+          value={form.description}
+          onChange={handleChange}
+          placeholder="Description"
+          className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
+          rows={3}
+        />
+
+        <div className="flex gap-4">
+          <input
+            type="time"
+            name="startTime"
+            value={form.startTime}
+            onChange={handleChange}
+            className="flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
+            required
+          />
+          <input
+            type="time"
+            name="endTime"
+            value={form.endTime}
+            onChange={handleChange}
+            className="flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
+            required
+          />
+        </div>
+
+        <input
+          type="number"
+          name="avgTime"
+          value={form.avgTime}
+          onChange={handleChange}
+          placeholder="Average Time per User (minutes)"
+          className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
+          required
+        />
+        <input
+          type="number"
+          name="maxTokens"
+          value={form.maxTokens}
+          onChange={handleChange}
+          placeholder="Max Tokens / Users"
+          className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
+          required
+        />
+
+        <select
+          name="notifyType"
+          value={form.notifyType}
+          onChange={handleChange}
+          className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
+        >
+          <option value="call">Call</option>
+          <option value="text">Text</option>
+          <option value="both">Call + Text</option>
+        </select>
+
+        <select
+          name="priority"
+          value={form.priority}
+          onChange={handleChange}
+          className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
+        >
+          <option value="normal">Normal</option>
+          <option value="high">High</option>
+          <option value="low">Low</option>
+        </select>
+
+        <button
+          type="submit"
+          className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition"
+        >
+          Save Queue & Generate QR
+        </button>
+      </form>
+    </div>
+  );
+}
