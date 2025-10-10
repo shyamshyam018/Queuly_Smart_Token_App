@@ -11,6 +11,21 @@ router.get("/", getQueues);
 // New route to fetch queues with users
 router.get("/with-users", getQueuesWithUsers);
 
+router.get("/:queueId/users/tag/:tag", async (req, res) => {
+  try {
+    const { queueId, tag } = req.params;
+
+    const user = await QueueUser.findOne({ queueId, tag });
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    res.status(200).json({ success: true, user });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Server error", error: err.message });
+  }
+});
+
+
 router.post("/:queueId/users", async (req, res) => {
   try {
     const { queueId } = req.params;
