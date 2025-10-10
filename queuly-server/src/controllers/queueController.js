@@ -5,16 +5,19 @@ import QueueUser from "../models/QueueUser.js";
 export const createQueue = async (req, res) => {
   try {
     const queueData = req.body;
-    const newQueue = await Queue.create({
-      ...queueData,
-      qrValue: `${process.env.FRONTEND_URL}/join/${Date.now()}`, // frontend URL env
-    });
+    const newQueue = new Queue(queueData);
+    await newQueue.save();
+
+    newQueue.qrValue = `${process.env.FRONTEND_URL}/join/${newQueue._id}`;
+    await newQueue.save();
+
     res.status(201).json({ success: true, queue: newQueue });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: "Failed to create queue", error });
   }
 };
+
 
 // Get all queues
 export const getQueues = async (req, res) => {
@@ -72,5 +75,24 @@ export const updateQueueUser = async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: "Failed to update user", error });
+  }
+};
+
+
+export const getQueuesWithUsers = async (req, res) => {
+  try {
+    const queues = await Queue.find();
+
+    const queuesWithUsers = await Promise.all(
+      queues.map(async (q) => {
+        const users = await QueueUser.find({ queueId: q._id });
+        return { ...q.toObject(), users }; // attach users to each queue
+      })
+    );
+
+    res.status(200).json({ success: true, queues: queuesWithUsers });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: "Failed to fetch queues with users", error });
   }
 };

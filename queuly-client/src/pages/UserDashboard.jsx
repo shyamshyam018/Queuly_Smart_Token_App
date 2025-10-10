@@ -1,9 +1,9 @@
+import axios from "axios";
 import { useParams } from "react-router-dom";
 import { useState, useEffect } from "react";
 import UserSidebar from "../components/UserSidebar";
 import QueueJoinForm from "../components/QueueJoinForm";
 import QueueStatusCard from "../components/QueueStatusCard";
-import QueueActions from "../components/QueueActions";
 import TokenReLogin from "../components/TokenReLogin";
 
 export default function UserDashboard() {
@@ -12,10 +12,18 @@ export default function UserDashboard() {
   const [user, setUser] = useState(null);
 
   useEffect(() => {
-    const savedQueues = JSON.parse(localStorage.getItem("queues") || "[]");
-    const current = savedQueues.find((q) => q.id === Number(queueId));
-    setQueue(current);
+  const fetchQueue = async () => {
+    try {
+      const { data } = await axios.get(`${import.meta.env.VITE_API_URL}/queues`);
+      const current = data.queues.find((q) => q._id === queueId);
+      setQueue(current);
+    } catch (err) {
+      console.error("Error fetching queue:", err);
+    }
+    };
+    fetchQueue();
   }, [queueId]);
+
 
   if (!queue) {
     return <div className="min-h-screen flex justify-center items-center">Queue not found</div>;
@@ -27,6 +35,7 @@ export default function UserDashboard() {
     localStorage.setItem(`queueUsers-${queueId}`, JSON.stringify(savedUsers));
     setUser(null);
   };
+
 
   const handlePriorityChange = (type) => {
     setUser(prev => ({
@@ -55,7 +64,6 @@ export default function UserDashboard() {
         ) : (
           <>
             <QueueStatusCard user={user} />
-            <QueueActions onLeave={handleLeave} onComplete={handleComplete} onPriorityChange={handlePriorityChange} />
           </>
         )}
       </div>

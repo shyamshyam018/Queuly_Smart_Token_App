@@ -1,16 +1,22 @@
 import { useState } from "react";
-import { getUserByTag } from "../utils/queueUtils";
+
 
 export default function TokenReLogin({ queueId, onFetch }) {
   const [tag, setTag] = useState("");
   const [error, setError] = useState("");
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const user = getUserByTag(queueId, tag);
-    if (user) onFetch(user);
-    else setError("Invalid tag, please check again.");
+    try {
+      const { data } = await axios.get(`${import.meta.env.VITE_API_URL}/queues/${queueId}/users/${tag}`);
+      if (data.user) onFetch(data.user);
+      else setError("Invalid tag, please check again.");
+    } catch (err) {
+      console.error(err);
+      setError("Failed to fetch user.");
+    }
   };
+
 
   return (
     <form onSubmit={handleSubmit} className="bg-white p-6 rounded-lg shadow-md max-w-lg mx-auto my-2 space-y-4">

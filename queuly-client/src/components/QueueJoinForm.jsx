@@ -1,5 +1,6 @@
+import axios from "axios";
 import { useState } from "react";
-import { generateToken, generateTag, saveUserToQueue } from "../utils/queueUtils";
+import { generateToken, generateTag } from "../utils/queueUtils";
 
 export default function QueueJoinForm({ queueId, onJoin }) {
   const [formData, setFormData] = useState({
@@ -15,14 +16,13 @@ export default function QueueJoinForm({ queueId, onJoin }) {
 
   const [locationStatus, setLocationStatus] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  // Handle input changes
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  // Handle location permission and get coordinates
   const handleLocationAccess = () => {
     if (!navigator.geolocation) {
       setLocationStatus("❌ Geolocation not supported by your browser.");
@@ -32,24 +32,26 @@ export default function QueueJoinForm({ queueId, onJoin }) {
     setLocationStatus("⏳ Getting your location...");
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        const coords = {
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        };
-        setFormData((prev) => ({ ...prev, location: coords }));
+        setFormData((prev) => ({
+          ...prev,
+          location: {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          },
+        }));
         setLocationStatus("✅ Location captured successfully!");
       },
-      (error) => {
+      (err) => {
+        console.error(err);
         setLocationStatus("❌ Permission denied or unable to fetch location.");
-        console.error(error);
       }
     );
   };
 
-  // Submit handler
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setError("");
 
     const token = generateToken();
     const tag = generateTag();
@@ -59,10 +61,27 @@ export default function QueueJoinForm({ queueId, onJoin }) {
       token,
       tag,
       joinedAt: new Date().toISOString(),
+      completed: false,
     };
 
-    saveUserToQueue(queueId, userData);
-    onJoin(userData);
+    try {
+      // Make sure your backend route exists: POST /api/queues/:queueId/users
+      const response = await axios.post(
+        `${import.meta.env.VITE_API_URL}/queues/${queueId}/users`,
+        userData
+      );
+
+      if (response.status === 201) {
+        onJoin(userData); // Pass the new user back to parent
+      } else {
+        setError("Failed to join queue. Try again.");
+      }
+    } catch (err) {
+      console.error("Error joining queue:", err);
+      if (err.response?.data?.message) setError(err.response.data.message);
+      else setError("Server error. Please try later.");
+    }
+
     setLoading(false);
   };
 
@@ -75,7 +94,8 @@ export default function QueueJoinForm({ queueId, onJoin }) {
         Join the Queue
       </h2>
 
-      {/* Name */}
+      {error && <p className="text-red-500 text-sm">{error}</p>}
+
       <input
         type="text"
         name="name"
@@ -86,7 +106,6 @@ export default function QueueJoinForm({ queueId, onJoin }) {
         className="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-blue-200"
       />
 
-      {/* Purpose */}
       <select
         name="purpose"
         value={formData.purpose}
@@ -101,7 +120,6 @@ export default function QueueJoinForm({ queueId, onJoin }) {
         <option value="service">Service Request</option>
       </select>
 
-      {/* Preferred Time Slot */}
       <div className="flex gap-2">
         <input
           type="time"
@@ -119,7 +137,6 @@ export default function QueueJoinForm({ queueId, onJoin }) {
         />
       </div>
 
-      {/* Priority */}
       <select
         name="priority"
         value={formData.priority}
@@ -131,32 +148,25 @@ export default function QueueJoinForm({ queueId, onJoin }) {
         <option value="high">High</option>
       </select>
 
-      {/* Notification Mode */}
-      <div>
-        <label className="block font-medium text-gray-700 mb-1">
-          Mode of Notification
-        </label>
-        <select
-          name="notificationMode"
-          value={formData.notificationMode}
-          onChange={handleChange}
-          required
-          className="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-blue-200"
-        >
-          <option value="">Select Mode</option>
-          <option value="email">Email</option>
-          <option value="phone">Phone</option>
-        </select>
-      </div>
+      <select
+        name="notificationMode"
+        value={formData.notificationMode}
+        onChange={handleChange}
+        required
+        className="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-blue-200"
+      >
+        <option value="">Select Mode of Notification</option>
+        <option value="email">Email</option>
+        <option value="phone">Phone</option>
+      </select>
 
-      {/* Conditional Contact Input */}
       {formData.notificationMode === "email" && (
         <input
           type="email"
           name="contact"
           value={formData.contact}
           onChange={handleChange}
-          placeholder="Enter your Email Address"
+          placeholder="Enter your Email"
           required
           className="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-blue-200"
         />
@@ -174,7 +184,6 @@ export default function QueueJoinForm({ queueId, onJoin }) {
         />
       )}
 
-      {/* Location Access */}
       <div className="flex flex-col items-start gap-2">
         <button
           type="button"
@@ -186,7 +195,6 @@ export default function QueueJoinForm({ queueId, onJoin }) {
         <p className="text-sm text-gray-600">{locationStatus}</p>
       </div>
 
-      {/* Submit Button */}
       <button
         type="submit"
         disabled={loading}

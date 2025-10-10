@@ -1,3 +1,4 @@
+import axios from "axios";
 import { useState, useEffect } from "react";
 import Sidebar from "../components/Sidebar";
 import Navbar from "../components/Navbar";
@@ -12,8 +13,18 @@ export default function AdminDashboard() {
   const [queues, setQueues] = useState([]);
 
   useEffect(() => {
-    const savedQueues = JSON.parse(localStorage.getItem("queues") || "[]");
-    setQueues(savedQueues);
+  const fetchQueues = async () => {
+    try {
+      const { data } = await axios.get(`${import.meta.env.VITE_API_URL}/queues`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+      });
+      if (data.success) setQueues(data.queues);
+    } catch (error) {
+      console.error("Failed to fetch queues:", error);
+    }
+  };
+
+    fetchQueues();
   }, []);
 
   const renderContent = () => {

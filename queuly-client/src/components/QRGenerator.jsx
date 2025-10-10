@@ -1,3 +1,4 @@
+import axios from "axios";
 import { useState } from "react";
 
 export default function QRGenerator({ setQueues }) {
@@ -20,27 +21,37 @@ export default function QRGenerator({ setQueues }) {
     setForm({ ...form, [name]: value });
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-  const queueId = Date.now(); 
-  const newQueue = {
-    id: queueId, 
-    ...form,
-    qrValue: `${window.location.origin}/join/${queueId}`,
+  const handleSubmit = async (e) => {
+  console.log("API URL ->", import.meta.env.VITE_API_URL);
+  e.preventDefault();
+  try {
+    const { data } = await axios.post(
+      `${import.meta.env.VITE_API_URL}/queues`,
+      form,
+      { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+    );
+    if (data.success) {
+      setQueues((prev) => [...prev, data.queue]);
+      setSuccessMessage(`Queue "${data.queue.queueName}" created successfully!`);
+      setForm({
+        queueName: "",
+        description: "",
+        startTime: "",
+        endTime: "",
+        avgTime: "",
+        maxTokens: "",
+        notifyType: "call",
+        priority: "normal",
+      });
+    }
+    } catch (err) {
+      console.error("Error creating queue:", err);
+    }
   };
 
-  const savedQueues = JSON.parse(localStorage.getItem("queues") || "[]");
-  localStorage.setItem("queues", JSON.stringify([...savedQueues, newQueue]));
 
-  setQueues((prev) => [...prev, newQueue]);
 
-  setSuccessMessage(`Queue "${form.queueName}" created successfully!`);
-
-  setTimeout(() => setSuccessMessage(""), 3000);
-
-  setForm({ ...initialFormState });
-  };
+  
 
   return (
     <div>
