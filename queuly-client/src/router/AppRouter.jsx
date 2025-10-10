@@ -7,6 +7,7 @@ import QRGenerator from "../components/QRGenerator";
 import AdminDashboard from "../pages/AdminDashboard";
 import UserDashboard from "../pages/UserDashboard";
 
+
 export default function AppRouter() {
   const [queues, setQueues] = useState([]);
 
@@ -38,7 +39,11 @@ export default function AppRouter() {
 
         {/* User Dashboard */}
         <Route path="/join/:queueId" element={<UserDashboard />} />
+
+
       </Routes>
     </BrowserRouter>
   );
 }
+
+
