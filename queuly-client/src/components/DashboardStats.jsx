@@ -74,13 +74,18 @@ const handleMoveFront = async (queueId, tag) => {
 
 // Notify user
 const handleNotify = async (tag) => {
+  const message = prompt("Enter custom message (or leave blank for default):");
+  const advanceMinutes = parseInt(prompt("Notify how many minutes before? (leave blank for none)")) || undefined;
+
   try {
-    await axios.post(`${import.meta.env.VITE_API_URL}/queues/user/${tag}/notify`);
+    await axios.post(`${import.meta.env.VITE_API_URL}/queues/user/${tag}/notify`, { message, advanceMinutes });
     alert(`User ${tag} has been notified!`);
   } catch (err) {
-    console.error("Error notifying user:", err);
+    console.error("Notify error:", err);
+    alert("Failed to notify user");
   }
 };
+
 
 // Mark Complete
 const handleComplete = async (tag) => {

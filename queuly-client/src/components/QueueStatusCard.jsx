@@ -94,14 +94,35 @@ const handleLeave = async () => {
     setEditingTime(false);
   };
 
-  // 🔔 Reminder/Notify
-  const handleNotify = () => {
-    showMessage("🔔 Reminder set! You'll be notified soon (simulated)");
-    // Simulated reminder popup
-    setTimeout(() => {
-      showMessage(`⏰ Reminder: Your slot starts at ${refreshedUser.preferredStart}`);
-    }, 5000);
+  // 🔔 Browser notification helper
+  const notifyBrowser = (message) => {
+    if ("Notification" in window) {
+      Notification.requestPermission().then((perm) => {
+        if (perm === "granted") new Notification(message);
+      });
+    }
   };
+
+
+  // 🔔 Reminder/Notify
+  const handleNotify = async () => {
+  const minutes = prompt("Enter reminder time in minutes before slot (e.g., 5, 10, 30):");
+  const advanceMinutes = parseInt(minutes);
+  if (isNaN(advanceMinutes)) return alert("Invalid number");
+
+  try {
+    // Backend notification
+    await axios.post(`${import.meta.env.VITE_API_URL}/queues/user/${refreshedUser.tag}/notify`, { advanceMinutes });
+    // ✅ Show browser notification immediately (for admin)
+    notifyBrowser(`🔔 User ${refreshedUser.name} will be notified ${advanceMinutes} mins before their slot.`);
+
+    showMessage(`🔔 Reminder set for ${advanceMinutes} mins before slot.`);
+  } catch (err) {
+    console.error(err);
+    showMessage("⚠️ Failed to notify user.");
+  }
+};
+
 
   // ✅ Toast message handler
   const showMessage = (msg) => {
