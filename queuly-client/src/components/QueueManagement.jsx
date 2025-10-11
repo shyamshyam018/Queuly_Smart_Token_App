@@ -92,11 +92,13 @@ export default function QueueManagement() {
                 <p><span className="font-semibold">Created:</span> {new Date(q.createdAt).toLocaleDateString()}</p>
               </div>
               <QRCode 
-                value={q.qrValue || `${import.meta.env.VITE_FRONTEND_URL}/join/${q._id}`} 
+                value={`${import.meta.env.VITE_FRONTEND_URL}/join/${q._id}`} 
                 size={140} 
                 className="mb-2"
               />
-              <p className="text-xs text-gray-400 break-all text-center">{q.qrValue}/join/${q._id}`}</p>
+              <p className="text-xs text-gray-400 break-all text-center">
+                {`${import.meta.env.VITE_FRONTEND_URL}/join/${q._id}`}
+              </p>
             </div>
 
             <div className="flex gap-3 mt-4">
