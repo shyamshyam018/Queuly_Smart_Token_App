@@ -1,5 +1,5 @@
-
-
+import dotenv from 'dotenv';
+require('dotenv').config();
 
 
 import express from 'express';
@@ -9,7 +9,7 @@ import authRoutes from './routes/authRoutes.js';
 import queueRoutes from './routes/queueRoutes.js';
 
 connectDB();
-require('dotenv').config();
+
 const app = express();
 app.use(cors());
 app.use(express.json());
