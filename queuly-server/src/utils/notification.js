@@ -1,9 +1,12 @@
 import twilio from "twilio";
+import dotenv from "dotenv";
+
+dotenv.config(); 
 
 // -------- TWILIO --------
 const client = twilio(
-  "AC004e280ec7366689d1e31b5392516d5f", // Twilio SID
-  "c33309d1eaec41cab8b82c20cbc05979"  // Twilio Auth Token
+  process.env.TWILIO_ACCOUNT_SID,
+  process.env.TWILIO_AUTH_TOKEN
 );
 
 // Send SMS
@@ -13,7 +16,7 @@ export const sendSMS = async ({ to, message }) => {
     const phone = to.startsWith("+") ? to : `+91${to}`;
     const msg = await client.messages.create({
       body: message,
-      from: "+12294588307", 
+      from: process.env.TWILIO_PHONE, // use env variable
       to: phone,
     });
     console.log("SMS sent:", msg.sid);
@@ -31,7 +34,7 @@ export const makeCall = async ({ to, message }) => {
       url: `http://twimlets.com/echo?Twiml=${encodeURIComponent(
         `<Response><Say>${message}</Say></Response>`
       )}`,
-      from: "+12294588307", // your Twilio number
+      from: process.env.TWILIO_PHONE, // use env variable
       to: phone,
     });
     console.log("Call initiated:", call.sid);
