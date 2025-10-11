@@ -96,7 +96,7 @@ export default function QueueManagement() {
                 size={140} 
                 className="mb-2"
               />
-              <p className="text-xs text-gray-400 break-all text-center">{q.qrValue || `${window.location.origin}/join/${q._id}`}</p>
+              <p className="text-xs text-gray-400 break-all text-center">{q.qrValue}/join/${q._id}`}</p>
             </div>
 
             <div className="flex gap-3 mt-4">
