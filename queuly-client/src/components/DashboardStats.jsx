@@ -10,19 +10,26 @@ export default function DashboardStats() {
 
   // 🚀 Fetch queues with users
   const fetchQueues = async () => {
-    try {
-      const { data } = await axios.get(`${import.meta.env.VITE_API_URL}/api/queues/with-users`);
-      setQueues(data.queues || []);
+  try {
+    const { data } = await axios.get(`${import.meta.env.VITE_API_URL}/api/queues/with-users`);
+    setQueues(data.queues || []);
 
-      const usersObj = {};
-      data.queues.forEach((q) => {
+    const usersObj = {};
+    data.queues.forEach((q) => {
+      // Prefer optimizedUsers if present
+      if (q.optimizedUsers && q.optimizedUsers.length) {
+        usersObj[q._id] = q.optimizedUsers.sort((a, b) => a.order - b.order);
+      } else {
         usersObj[q._id] = (q.users || []).sort((a, b) => a.order - b.order);
-      });
-      setQueueUsers(usersObj);
-    } catch (err) {
-      console.error("Error fetching queues:", err);
-    }
-  };
+      }
+    });
+
+    setQueueUsers(usersObj);
+  } catch (err) {
+    console.error("Error fetching queues:", err);
+  }
+};
+
 
   useEffect(() => {
     fetchQueues();
@@ -115,57 +122,61 @@ export default function DashboardStats() {
   };
 
   // ⚙️ Optimize Queue
-  const handleOptimizeQueue = async (queueId) => {
-    try {
-      let currentLocation = null;
-      if (navigator.geolocation) {
-        await new Promise((resolve) => {
-          navigator.geolocation.getCurrentPosition(
-            (pos) => {
-              currentLocation = {
-                latitude: pos.coords.latitude,
-                longitude: pos.coords.longitude,
-              };
-              resolve();
-            },
-            () => {
-              console.warn("Location permission denied or unavailable.");
-              resolve();
-            }
-          );
-        });
-      }
+  useEffect(() => {
+  fetchQueues();
+}, []);
 
-      const { data } = await axios.post(
-        `${import.meta.env.VITE_API_URL}/api/queues/${queueId}/optimize`,
-        { queueLocation: currentLocation }
-      );
-
-      if (data.success && data.optimizedUsers) {
-        setQueueUsers((prev) => ({ ...prev, [queueId]: data.optimizedUsers }));
-        alert("✅ Queue optimized successfully!");
-      }
-    } catch (err) {
-      console.error("Optimization failed:", err);
-      alert("Failed to optimize queue. Check server logs.");
+// Also call fetchQueues after optimize
+const handleOptimizeQueue = async (queueId) => {
+  try {
+    let currentLocation = null;
+    if (navigator.geolocation) {
+      await new Promise((resolve) => {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            currentLocation = {
+              latitude: pos.coords.latitude,
+              longitude: pos.coords.longitude,
+            };
+            resolve();
+          },
+          () => resolve()
+        );
+      });
     }
-  };
+
+    const { data } = await axios.post(
+      `${import.meta.env.VITE_API_URL}/api/queues/${queueId}/optimize`,
+      { queueLocation: currentLocation }
+    );
+
+    if (data.success && data.optimizedUsers) {
+      setQueueUsers((prev) => ({ ...prev, [queueId]: data.optimizedUsers }));
+      alert("✅ Queue optimized successfully!");
+    }
+  } catch (err) {
+    console.error("Optimization failed:", err);
+    alert("Failed to optimize queue. Check server logs.");
+  }
+};
+
 
   // 🔄 Revert Queue
   const handleRevertQueue = async (queueId) => {
-    try {
-      const { data } = await axios.post(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/revert`);
-      if (data.success) {
-        // fetch fresh queue users
-        const usersRes = await axios.get(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/users`);
-        setQueueUsers((prev) => ({ ...prev, [queueId]: usersRes.data.users || [] }));
-        alert("✅ Queue reverted to original order!");
-      }
-    } catch (err) {
-      console.error("Revert failed:", err);
-      alert("Failed to revert queue. Check server logs.");
+  try {
+    const { data } = await axios.post(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/revert`);
+    if (data.success) {
+      // fetch original users
+      const usersRes = await axios.get(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/users`);
+      setQueueUsers((prev) => ({ ...prev, [queueId]: usersRes.data.users || [] }));
+      alert("✅ Queue reverted to original order!");
     }
-  };
+  } catch (err) {
+    console.error("Revert failed:", err);
+    alert("Failed to revert queue. Check server logs.");
+  }
+};
+
 
   // 🎯 Drag logic
   const handleDragStart = (queueId, user) => setDraggingUser({ queueId, user });

@@ -86,7 +86,7 @@ export const getQueuesWithUsers = async (req, res) => {
 
     const queuesWithUsers = await Promise.all(
       queues.map(async (q) => {
-        const users = await QueueUser.find({ queueId: q._id });
+        const users = await QueueUser.find({ queueId: q._id }).sort({ order: 1 });
         return { ...q.toObject(), users }; // attach users array to each queue
       })
     );

@@ -1,10 +1,10 @@
 import express from "express";
 import Queue from "../models/Queue.js";
-import OptimizedQueue from "../models/OptimisedQueue.js";
+import { generateOptimizedQueue } from "../helpers/generateOptimizedQueue.js";
 import QueueUser from "../models/QueueUser.js";
 import { createQueue, getQueues, getQueuesWithUsers } from "../controllers/queueController.js";
 import { sendSMS , makeCall  } from "../utils/notification.js";
-import { generateOptimizedQueue } from "../utils/queuePrioritizer.js";
+
 
 
 
@@ -39,7 +39,8 @@ router.post("/:queueId/revert", async (req, res) => {
 router.post("/:queueId/optimize", async (req, res) => {
   try {
     const { queueId } = req.params;
-    const { queueLocation } = req.body;
+    const { queueLocation } = req.body || {};
+
     const optimizedUsers = await generateOptimizedQueue(queueId, queueLocation);
     res.json({ success: true, optimizedUsers });
   } catch (err) {
