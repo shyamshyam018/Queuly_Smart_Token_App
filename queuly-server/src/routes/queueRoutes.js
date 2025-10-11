@@ -188,6 +188,27 @@ router.delete("/user/:tag", async (req, res) => {
 });
 
 
+// DELETE /api/queues/:queueId
+router.delete("/:queueId", async (req, res) => {
+  try {
+    const { queueId } = req.params;
+
+    // Delete all users in this queue
+    await QueueUser.deleteMany({ queueId });
+
+    // Delete the queue itself
+    const queue = await Queue.findByIdAndDelete(queueId);
+    if (!queue) return res.status(404).json({ success: false, message: "Queue not found" });
+
+    res.json({ success: true, message: "Queue and its users deleted successfully" });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false, message: "Server error", error: err.message });
+  }
+});
+
+
+
 // Move user back (swap with next)
 router.patch("/:queueId/users/:tag/move-back", async (req, res) => {
   try {

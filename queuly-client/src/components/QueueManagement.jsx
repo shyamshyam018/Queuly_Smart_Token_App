@@ -48,13 +48,33 @@ export default function QueueManagement() {
     if (editingQueue) localStorage.setItem("editingQueue", JSON.stringify(editingQueue));
   };
 
-  const handleDelete = (id) => {
-    if (window.confirm("Are you sure you want to delete this queue?")) {
-      const updatedQueues = queues.filter(q => q._id !== id);
-      setQueues(updatedQueues);
-      localStorage.setItem("queues", JSON.stringify(updatedQueues));
+const handleDelete = async (id) => {
+  if (!window.confirm("Are you sure you want to delete this queue?")) return;
+
+  try {
+    // ✅ Call backend API
+    const response = await fetch(`${import.meta.env.VITE_API_URL}/api/queues/${id}`, {
+      method: "DELETE",
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to delete queue");
     }
-  };
+
+    // ✅ Remove from local state and storage
+    const updatedQueues = queues.filter(q => q._id !== id);
+    setQueues(updatedQueues);
+    localStorage.setItem("queues", JSON.stringify(updatedQueues));
+
+    alert("Queue deleted successfully!");
+  } catch (err) {
+    console.error("Delete failed:", err);
+    alert(`Error: ${err.message}`);
+  }
+};
+
 
   const handleOpenUserDashboard = (queueId) => {
     navigate(`/join/${queueId}`);
