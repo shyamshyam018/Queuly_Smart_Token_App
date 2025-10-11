@@ -1,7 +1,6 @@
 import axios from "axios";
 import { useParams } from "react-router-dom";
 import { useState, useEffect } from "react";
-import UserSidebar from "../components/UserSidebar";
 import QueueJoinForm from "../components/QueueJoinForm";
 import QueueStatusCard from "../components/QueueStatusCard";
 import TokenReLogin from "../components/TokenReLogin";
@@ -51,7 +50,6 @@ export default function UserDashboard() {
 
   return (
     <div className="flex min-h-screen">
-      <UserSidebar />
       <div className="flex-1 p-6 bg-gray-100">
         <h1 className="text-2xl font-bold mb-4">{queue.queueName}</h1>
         <p className="mb-6">{queue.description}</p>
