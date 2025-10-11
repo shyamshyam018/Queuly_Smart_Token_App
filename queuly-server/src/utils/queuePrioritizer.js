@@ -1,4 +1,4 @@
-import OptimizedQueue from "../models/OptimizedQueue.js";
+import OptimizedQueue from "../models/OptimisedQueue.js";
 import QueueUser from "../models/QueueUser.js";
 import Queue from "../models/Queue.js";
 
