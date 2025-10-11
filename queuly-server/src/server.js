@@ -13,7 +13,7 @@ connectDB();
 
 const app = express();
 app.use(cors({
-  origin: ["http://localhost:5173", "https://queuly-smart-token-app.vercel.app"]
+  origin: ["http://localhost:5173", "https://queuly-smart-token-app.vercel.app", "https://queuly-smart-frontend-2.onrender.com"]
 }));
 app.use(express.json());
 
