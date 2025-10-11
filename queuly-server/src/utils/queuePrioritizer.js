@@ -2,33 +2,25 @@ import OptimizedQueue from "../models/OptimisedQueue.js";
 import QueueUser from "../models/QueueUser.js";
 import Queue from "../models/Queue.js";
 
-/**
- * Calculate the priority score for each user
- */
 function calculateScore(user, queue, queueLocation) {
   let score = 0;
 
-  // ⏰ 1. Preferred start time (earlier = higher)
+  // 1️⃣ Preferred start time
   if (user.preferredStart) {
     const [hour, min] = user.preferredStart.split(":").map(Number);
     const minutesFromStart = hour * 60 + min;
-    score += Math.max(0, 1000 - minutesFromStart); // earlier = higher
+    score += Math.max(0, 1000 - minutesFromStart);
   }
 
-  // 💬 2. Purpose weighting
-  const purposeWeights = {
-    inquiry: 30,
-    registration: 10,
-    complaint: 40,
-    service: 20,
-  };
+  // 2️⃣ Purpose weighting
+  const purposeWeights = { inquiry: 30, registration: 10, complaint: 40, service: 20 };
   score += purposeWeights[user.purpose] || 0;
 
-  // ⚡ 3. Manual priority boost
+  // 3️⃣ Manual priority boost
   const priorityBoost = { least: 0, normal: 20, high: 50 };
   score += priorityBoost[user.priority] || 0;
 
-  // 📍 4. Distance (closer = higher)
+  // 4️⃣ Distance (closer = higher)
   if (user.location && queueLocation) {
     const dist = getDistance(
       user.location.latitude,
@@ -36,17 +28,14 @@ function calculateScore(user, queue, queueLocation) {
       queueLocation.lat,
       queueLocation.lng
     );
-    score += Math.max(0, 200 - dist); // reduce points for far users
+    score += Math.max(0, 200 - dist);
   }
 
   return score;
 }
 
-/**
- * Calculate Haversine distance (km)
- */
 function getDistance(lat1, lon1, lat2, lon2) {
-  const R = 6371; // km
+  const R = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
   const dLon = ((lon2 - lon1) * Math.PI) / 180;
   const a =
@@ -58,9 +47,6 @@ function getDistance(lat1, lon1, lat2, lon2) {
   return R * c;
 }
 
-/**
- * Generate optimized queue
- */
 export async function generateOptimizedQueue(queueId, queueLocation) {
   const queue = await Queue.findById(queueId);
   if (!queue) throw new Error("Queue not found");
@@ -74,13 +60,9 @@ export async function generateOptimizedQueue(queueId, queueLocation) {
     score: calculateScore(u, queue, queueLocation),
   }));
 
-  // Sort by score descending
   scoredUsers.sort((a, b) => b.score - a.score);
-
-  // Assign ranks
   const ranked = scoredUsers.map((u, i) => ({ ...u, rank: i + 1 }));
 
-  // Save / overwrite optimized queue
   await OptimizedQueue.findOneAndUpdate(
     { queueId },
     { optimizedUsers: ranked, generatedAt: new Date() },

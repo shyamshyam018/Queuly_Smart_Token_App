@@ -24,13 +24,13 @@ router.post("/:queueId/optimize", async (req, res) => {
     const { queueLocation } = req.body; // { lat, lng }
 
     const optimizedUsers = await generateOptimizedQueue(queueId, queueLocation);
-
     res.json({ success: true, optimizedUsers });
   } catch (err) {
     console.error("Optimization error:", err);
     res.status(500).json({ success: false, message: err.message });
   }
 });
+
 
 
 // PATCH queue by ID

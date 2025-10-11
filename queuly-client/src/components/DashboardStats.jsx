@@ -1,6 +1,6 @@
 import axios from "axios";
 import { useEffect, useState } from "react";
-import { CheckCircle, XCircle, Bell, ArrowDownCircle, ChevronDown, ArrowUp, ArrowDown } from "lucide-react";
+import { CheckCircle, XCircle, Bell, ArrowUp, ArrowDown, ChevronDown } from "lucide-react";
 
 export default function DashboardStats() {
   const [queues, setQueues] = useState([]);
@@ -8,7 +8,7 @@ export default function DashboardStats() {
   const [draggingUser, setDraggingUser] = useState(null);
   const [hoveredUser, setHoveredUser] = useState(null);
 
-  // 🚀 Fetch queues with users sorted by join time
+  // 🚀 Fetch queues with users
   useEffect(() => {
     const fetchQueues = async () => {
       try {
@@ -27,103 +27,115 @@ export default function DashboardStats() {
     fetchQueues();
   }, []);
 
-  // 🧩 Helper to update state + persist
+  // 🧩 Helper to update + persist reorder
   const updateQueueUsers = async (queueId, updatedUsers) => {
-  // Update UI immediately
-  setQueueUsers((prev) => ({ ...prev, [queueId]: updatedUsers }));
+    setQueueUsers((prev) => ({ ...prev, [queueId]: updatedUsers }));
 
-  // Persist new order to backend
-  try {
-    await axios.patch(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/users/reorder`, {
-      orderedUsers: updatedUsers.map((u, index) => ({
-        tag: u.tag,
-        order: index + 1,
-      })),
-    });
-  } catch (err) {
-    console.error("Error saving user order:", err);
-  }
-};
+    try {
+      await axios.patch(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/users/reorder`, {
+        orderedUsers: updatedUsers.map((u, index) => ({
+          tag: u.tag,
+          order: index + 1,
+        })),
+      });
+    } catch (err) {
+      console.error("Error saving user order:", err);
+    }
+  };
 
-// ✅ Move Back
-const handleMoveBack = async (queueId, tag) => {
-  try {
-    await axios.patch(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/users/${tag}/move-back`);
-    // Update UI immediately
-    const updated = [...(queueUsers[queueId] || [])];
-    const index = updated.findIndex(u => u.tag === tag);
-    if (index < updated.length - 1) [updated[index], updated[index + 1]] = [updated[index + 1], updated[index]];
-    updateQueueUsers(queueId, updated);
-  } catch (err) {
-    console.error("Error moving back:", err);
-  }
-};
+  // ✅ Move user back
+  const handleMoveBack = async (queueId, tag) => {
+    try {
+      await axios.patch(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/users/${tag}/move-back`);
+      const updated = [...(queueUsers[queueId] || [])];
+      const index = updated.findIndex((u) => u.tag === tag);
+      if (index < updated.length - 1) [updated[index], updated[index + 1]] = [updated[index + 1], updated[index]];
+      updateQueueUsers(queueId, updated);
+    } catch (err) {
+      console.error("Error moving back:", err);
+    }
+  };
 
-// ✅ Move Front
-const handleMoveFront = async (queueId, tag) => {
-  try {
-    await axios.patch(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/users/${tag}/move-front`);
-    const updated = [...(queueUsers[queueId] || [])];
-    const index = updated.findIndex(u => u.tag === tag);
-    if (index > 0) [updated[index], updated[index - 1]] = [updated[index - 1], updated[index]];
-    updateQueueUsers(queueId, updated);
-  } catch (err) {
-    console.error("Error moving front:", err);
-  }
-};
+  // ✅ Move user front
+  const handleMoveFront = async (queueId, tag) => {
+    try {
+      await axios.patch(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/users/${tag}/move-front`);
+      const updated = [...(queueUsers[queueId] || [])];
+      const index = updated.findIndex((u) => u.tag === tag);
+      if (index > 0) [updated[index], updated[index - 1]] = [updated[index - 1], updated[index]];
+      updateQueueUsers(queueId, updated);
+    } catch (err) {
+      console.error("Error moving front:", err);
+    }
+  };
 
-// Notify user
-const handleNotify = async (tag) => {
-  const message = prompt("Enter custom message (or leave blank for default):");
-  const advanceMinutes = parseInt(prompt("Notify how many minutes before? (leave blank for none)")) || undefined;
+  // 🔔 Notify user
+  const handleNotify = async (tag) => {
+    const message = prompt("Enter custom message (or leave blank for default):");
+    const advanceMinutes = parseInt(prompt("Notify how many minutes before? (leave blank for none)")) || undefined;
 
-  try {
-    await axios.post(`${import.meta.env.VITE_API_URL}/api/queues/user/${tag}/notify`, { message, advanceMinutes });
-    alert(`User ${tag} has been notified!`);
-  } catch (err) {
-    console.error("Notify error:", err);
-    alert("Failed to notify user");
-  }
-};
+    try {
+      await axios.post(`${import.meta.env.VITE_API_URL}/api/queues/user/${tag}/notify`, {
+        message,
+        advanceMinutes,
+      });
+      alert(`User ${tag} has been notified!`);
+    } catch (err) {
+      console.error("Notify error:", err);
+      alert("Failed to notify user");
+    }
+  };
 
+  // ✅ Mark Complete
+  const handleComplete = async (tag) => {
+    try {
+      await axios.patch(`${import.meta.env.VITE_API_URL}/api/queues/user/${tag}`, { completed: true });
 
+      const updatedUsers = {};
+      Object.keys(queueUsers).forEach((queueId) => {
+        updatedUsers[queueId] = queueUsers[queueId].map((u) =>
+          u.tag === tag ? { ...u, completed: true } : u
+        );
+      });
+      setQueueUsers(updatedUsers);
+    } catch (err) {
+      console.error("Error marking complete:", err);
+    }
+  };
 
-// Mark Complete
-const handleComplete = async (tag) => {
-  try {
-    await axios.patch(`${import.meta.env.VITE_API_URL}/api/queues/user/${tag}`, { completed: true });
+  // 🗑 Remove user
+  const handleRemove = async (tag) => {
+    try {
+      await axios.delete(`${import.meta.env.VITE_API_URL}/api/queues/user/${tag}`);
 
-    // Update UI
-    const updatedUsers = {};
-    Object.keys(queueUsers).forEach(queueId => {
-      updatedUsers[queueId] = queueUsers[queueId].map(u =>
-        u.tag === tag ? { ...u, completed: true } : u
-      );
-    });
-    setQueueUsers(updatedUsers);
-  } catch (err) {
-    console.error("Error marking complete:", err);
-  }
-};
+      const updatedUsers = {};
+      Object.keys(queueUsers).forEach((queueId) => {
+        updatedUsers[queueId] = queueUsers[queueId].filter((u) => u.tag !== tag);
+      });
+      setQueueUsers(updatedUsers);
+    } catch (err) {
+      console.error("Error removing user:", err);
+    }
+  };
 
-// Remove user
-const handleRemove = async (tag) => {
-  try {
-    await axios.delete(`${import.meta.env.VITE_API_URL}/api/queues/user/${tag}`);
+  // ⚙️ Optimize Queue
+  const handleOptimizeQueue = async (queueId, lat, lng) => {
+    try {
+      const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/optimize`, {
+        queueLocation: { lat, lng },
+      });
 
-    // Update UI
-    const updatedUsers = {};
-    Object.keys(queueUsers).forEach(queueId => {
-      updatedUsers[queueId] = queueUsers[queueId].filter(u => u.tag !== tag);
-    });
-    setQueueUsers(updatedUsers);
-  } catch (err) {
-    console.error("Error removing user:", err);
-  }
-};
-
-
-
+      if (res.data.success) {
+        alert("✅ Queue optimized successfully!");
+        console.log("Optimized users:", res.data.optimizedUsers);
+      } else {
+        alert("⚠️ Failed to optimize queue: " + res.data.message);
+      }
+    } catch (err) {
+      console.error("Optimization failed:", err);
+      alert("❌ Optimization failed");
+    }
+  };
 
   // 🎯 Drag logic (reorder within same queue)
   const handleDragStart = (queueId, user) => setDraggingUser({ queueId, user });
@@ -139,7 +151,7 @@ const handleRemove = async (tag) => {
     setDraggingUser(null);
   };
 
-
+  // 🟡 Priority colors
   const getPriorityColor = (priority) => {
     switch (priority) {
       case "high":
@@ -153,7 +165,7 @@ const handleRemove = async (tag) => {
     }
   };
 
-  // 🧱 Render UI
+  // 🧱 Render
   return (
     <div className="p-6">
       <h2 className="text-3xl font-bold mb-8 text-gray-800">Queue Dashboard</h2>
@@ -166,21 +178,9 @@ const handleRemove = async (tag) => {
             <div key={q._id} className="bg-white p-4 rounded-2xl shadow-md border border-gray-100">
               <h3 className="text-xl font-semibold mb-2 text-blue-700">{q.queueName}</h3>
               <p className="text-gray-600 mb-4">{q.description}</p>
+
               <button
-                onClick={async () => {
-                  try {
-                    const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/queues/${queue._id}/optimize`, {
-                      queueLocation: { lat: queue.lat, lng: queue.lng },
-                    });
-                    if (res.data.success) {
-                      alert("Queue optimized successfully!");
-                      console.log(res.data.optimizedUsers);
-                    }
-                  } catch (err) {
-                    console.error("Optimization failed:", err);
-                    alert("Failed to optimize queue");
-                  }
-                }}
+                onClick={() => handleOptimizeQueue(q._id, q.lat, q.lng)}
                 className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
               >
                 ⚙️ Optimize Queue
@@ -228,41 +228,19 @@ const handleRemove = async (tag) => {
                     )}
 
                     <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition mt-2">
-                      <button
-                        title="Notify"
-                        onClick={() => handleNotify(u.tag)}
-                        className="p-1 bg-blue-100 rounded hover:bg-blue-200"
-                      >
+                      <button title="Notify" onClick={() => handleNotify(u.tag)} className="p-1 bg-blue-100 rounded hover:bg-blue-200">
                         <Bell size={16} className="text-blue-700" />
                       </button>
-                      
-                     <button
-                        title="Move Front"
-                        onClick={() => handleMoveFront(q._id, u.tag)}
-                        className="p-1 bg-purple-100 rounded hover:bg-purple-200"
-                      >
+                      <button title="Move Front" onClick={() => handleMoveFront(q._id, u.tag)} className="p-1 bg-purple-100 rounded hover:bg-purple-200">
                         <ArrowUp size={16} className="text-blue-700" />
                       </button>
-                      <button
-                        title="Move Back"
-                        onClick={() => handleMoveBack(q._id, u.tag)}
-                        className="p-1 bg-purple-100 rounded hover:bg-purple-200"
-                      >
+                      <button title="Move Back" onClick={() => handleMoveBack(q._id, u.tag)} className="p-1 bg-purple-100 rounded hover:bg-purple-200">
                         <ArrowDown size={16} className="text-blue-700" />
                       </button>
-
-                      <button
-                        title="Mark Completed"
-                        onClick={() => handleComplete(u.tag)}
-                        className="p-1 bg-green-100 rounded hover:bg-green-200"
-                      >
+                      <button title="Mark Completed" onClick={() => handleComplete(u.tag)} className="p-1 bg-green-100 rounded hover:bg-green-200">
                         <CheckCircle size={16} className="text-green-700" />
                       </button>
-                      <button
-                        title="Remove"
-                        onClick={() => handleRemove(u.tag)}
-                        className="p-1 bg-red-100 rounded hover:bg-red-200"
-                      >
+                      <button title="Remove" onClick={() => handleRemove(u.tag)} className="p-1 bg-red-100 rounded hover:bg-red-200">
                         <XCircle size={16} className="text-red-700" />
                       </button>
                     </div>
