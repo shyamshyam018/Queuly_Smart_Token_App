@@ -52,6 +52,24 @@ export default function QueueJoinForm({ queueId, onJoin }) {
     : [queue.notifyType];
   const priorityOptions = ["least", "normal", "high"];
 
+  // Queue status
+  const getQueueStatus = () => {
+    const now = new Date();
+    const [endHour, endMin] = queue.endTime.split(":").map(Number);
+    const endTime = new Date();
+    endTime.setHours(endHour, endMin, 0, 0);
+
+    const joinedCount = users?.length || 0;
+
+    if (now > endTime || joinedCount >= queue.maxTokens) {
+      return { text: "Closed / Full", disabled: true, message: "Queue is closed or full" };
+    } else if (joinedCount >= queue.maxTokens - 1) {
+      return { text: "Almost Full", disabled: false };
+    }
+    return { text: "Open", disabled: false };
+  };
+  const status = getQueueStatus();
+
   // Handle input changes
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -71,7 +89,7 @@ export default function QueueJoinForm({ queueId, onJoin }) {
     });
   };
 
-  // Get location
+  // Handle location
   const handleLocationAccess = () => {
     if (!navigator.geolocation) {
       setLocationStatus("❌ Geolocation not supported by your browser.");
@@ -96,7 +114,7 @@ export default function QueueJoinForm({ queueId, onJoin }) {
     );
   };
 
-  // Suggested slots based on queue timings
+  // Suggested slots
   const suggestedSlots = () => {
     if (!queue.startTime || !queue.endTime || !queue.avgTime) return [];
     const slots = [];
@@ -115,6 +133,13 @@ export default function QueueJoinForm({ queueId, onJoin }) {
   // Submit form
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    // Prevent joining if queue is full or closed
+    if (status.disabled) {
+      alert(status.message || "Cannot join this queue.");
+      return;
+    }
+
     setLoading(true);
     setError("");
 
@@ -146,10 +171,8 @@ export default function QueueJoinForm({ queueId, onJoin }) {
 
   return (
     <div className="p-2 sm:p-4">
-      {/* Analytics */}
       <QueueUserAnalytics queue={queue} users={users} />
 
-      {/* Form */}
       <form
         onSubmit={handleSubmit}
         className="bg-white p-4 sm:p-6 rounded-2xl shadow-lg max-w-md mx-auto space-y-4 overflow-y-auto"
@@ -158,6 +181,10 @@ export default function QueueJoinForm({ queueId, onJoin }) {
 
         <p className="text-sm text-gray-600">
           Queue: {queue.queueName} | Priority: {queue.priority} | Max Tokens: {queue.maxTokens} | Avg Time: {queue.avgTime} min
+        </p>
+
+        <p className={`text-sm font-semibold ${status.disabled ? "text-red-600" : "text-green-600"}`}>
+          Status: {status.text}
         </p>
 
         {error && <p className="text-red-500 text-sm">{error}</p>}
@@ -169,6 +196,7 @@ export default function QueueJoinForm({ queueId, onJoin }) {
           onChange={handleChange}
           placeholder="Your Full Name"
           required
+          disabled={status.disabled}
           className="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-blue-200"
         />
 
@@ -177,6 +205,7 @@ export default function QueueJoinForm({ queueId, onJoin }) {
           value={formData.purpose}
           onChange={handleChange}
           required
+          disabled={status.disabled}
           className="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-blue-200"
         >
           <option value="">Select Purpose</option>
@@ -186,7 +215,6 @@ export default function QueueJoinForm({ queueId, onJoin }) {
           <option value="service">Service Request</option>
         </select>
 
-        {/* Preferred Slot */}
         <div className="flex flex-col gap-2">
           <label className="text-sm font-medium">Preferred Start Time</label>
           <select
@@ -194,6 +222,7 @@ export default function QueueJoinForm({ queueId, onJoin }) {
             value={formData.preferredStart}
             onChange={handleChange}
             required
+            disabled={status.disabled}
             className="w-full border rounded-lg px-4 py-2"
           >
             <option value="">Select Start Time</option>
@@ -213,11 +242,11 @@ export default function QueueJoinForm({ queueId, onJoin }) {
           />
         </div>
 
-        {/* Priority */}
         <select
           name="priority"
           value={formData.priority}
           onChange={handleChange}
+          disabled={status.disabled}
           className="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-blue-200"
         >
           {priorityOptions.map(opt => (
@@ -225,12 +254,12 @@ export default function QueueJoinForm({ queueId, onJoin }) {
           ))}
         </select>
 
-        {/* Notification Mode */}
         <select
           name="notificationMode"
           value={formData.notificationMode}
           onChange={handleChange}
           required
+          disabled={status.disabled}
           className="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-blue-200"
         >
           <option value="">Select Mode of Notification</option>
@@ -247,6 +276,7 @@ export default function QueueJoinForm({ queueId, onJoin }) {
             onChange={handleChange}
             placeholder="Enter your Phone Number"
             required={formData.notificationMode === "call" || (formData.notificationMode === "both" && !formData.contactEmail)}
+            disabled={status.disabled}
             className="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-blue-200"
           />
         )}
@@ -259,14 +289,15 @@ export default function QueueJoinForm({ queueId, onJoin }) {
             onChange={handleChange}
             placeholder="Enter your Email"
             required={formData.notificationMode === "text" || (formData.notificationMode === "both" && !formData.contactPhone)}
+            disabled={status.disabled}
             className="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-blue-200"
           />
         )}
 
-        {/* Location */}
         <button
           type="button"
           onClick={handleLocationAccess}
+          disabled={status.disabled}
           className="bg-gray-100 text-blue-700 border border-blue-400 px-4 py-2 rounded-lg hover:bg-blue-50 transition w-full"
         >
           📍 Allow Location Access
@@ -275,10 +306,10 @@ export default function QueueJoinForm({ queueId, onJoin }) {
 
         <button
           type="submit"
-          disabled={loading}
-          className={`w-full ${loading ? "bg-gray-400" : "bg-blue-600 hover:bg-blue-700"} text-white py-2 rounded-lg transition`}
+          disabled={loading || status.disabled}
+          className={`w-full ${loading || status.disabled ? "bg-gray-400" : "bg-blue-600 hover:bg-blue-700"} text-white py-2 rounded-lg transition`}
         >
-          {loading ? "Joining..." : "Join Queue"}
+          {loading ? "Joining..." : status.disabled ? "Queue Full / Closed" : "Join Queue"}
         </button>
       </form>
     </div>

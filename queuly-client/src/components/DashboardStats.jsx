@@ -1,6 +1,6 @@
 import axios from "axios";
 import { useEffect, useState } from "react";
-import { CheckCircle, XCircle, Bell, ArrowLeftRight, ChevronDown } from "lucide-react";
+import { CheckCircle, XCircle, Bell, ArrowDownCircle, ChevronDown, ArrowUp, ArrowDown } from "lucide-react";
 
 export default function DashboardStats() {
   const [queues, setQueues] = useState([]);
@@ -8,16 +8,16 @@ export default function DashboardStats() {
   const [draggingUser, setDraggingUser] = useState(null);
   const [hoveredUser, setHoveredUser] = useState(null);
 
-  // Fetch queues with users
+  // 🚀 Fetch queues with users sorted by join time
   useEffect(() => {
     const fetchQueues = async () => {
       try {
         const { data } = await axios.get(`${import.meta.env.VITE_API_URL}/queues/with-users`);
-        setQueues(data.queues);
+        setQueues(data.queues || []);
 
         const usersObj = {};
-        data.queues.forEach(q => {
-          usersObj[q._id] = q.users || [];
+        data.queues.forEach((q) => {
+          usersObj[q._id] = (q.users || []).sort((a, b) => a.order - b.order);
         });
         setQueueUsers(usersObj);
       } catch (err) {
@@ -27,57 +27,112 @@ export default function DashboardStats() {
     fetchQueues();
   }, []);
 
-
-
-  // Update users in DB
+  // 🧩 Helper to update state + persist
   const updateQueueUsers = async (queueId, updatedUsers) => {
-    setQueueUsers(prev => ({ ...prev, [queueId]: updatedUsers }));
-    try {
-      await axios.patch(`${import.meta.env.VITE_API_URL}/queues/${queueId}/users`, { users: updatedUsers });
-    } catch (err) {
-      console.error("Error updating users:", err);
-    }
-  };
+  // Update UI immediately
+  setQueueUsers((prev) => ({ ...prev, [queueId]: updatedUsers }));
+
+  // Persist new order to backend
+  try {
+    await axios.patch(`${import.meta.env.VITE_API_URL}/queues/${queueId}/users/reorder`, {
+      orderedUsers: updatedUsers.map((u, index) => ({
+        tag: u.tag,
+        order: index + 1,
+      })),
+    });
+  } catch (err) {
+    console.error("Error saving user order:", err);
+  }
+};
+
+// ✅ Move Back
+const handleMoveBack = async (queueId, tag) => {
+  try {
+    await axios.patch(`${import.meta.env.VITE_API_URL}/queues/${queueId}/users/${tag}/move-back`);
+    // Update UI immediately
+    const updated = [...(queueUsers[queueId] || [])];
+    const index = updated.findIndex(u => u.tag === tag);
+    if (index < updated.length - 1) [updated[index], updated[index + 1]] = [updated[index + 1], updated[index]];
+    updateQueueUsers(queueId, updated);
+  } catch (err) {
+    console.error("Error moving back:", err);
+  }
+};
+
+// ✅ Move Front
+const handleMoveFront = async (queueId, tag) => {
+  try {
+    await axios.patch(`${import.meta.env.VITE_API_URL}/queues/${queueId}/users/${tag}/move-front`);
+    const updated = [...(queueUsers[queueId] || [])];
+    const index = updated.findIndex(u => u.tag === tag);
+    if (index > 0) [updated[index], updated[index - 1]] = [updated[index - 1], updated[index]];
+    updateQueueUsers(queueId, updated);
+  } catch (err) {
+    console.error("Error moving front:", err);
+  }
+};
+
+// Notify user
+const handleNotify = async (tag) => {
+  try {
+    await axios.post(`${import.meta.env.VITE_API_URL}/queues/user/${tag}/notify`);
+    alert(`User ${tag} has been notified!`);
+  } catch (err) {
+    console.error("Error notifying user:", err);
+  }
+};
+
+// Mark Complete
+const handleComplete = async (tag) => {
+  try {
+    await axios.patch(`${import.meta.env.VITE_API_URL}/queues/user/${tag}`, { completed: true });
+
+    // Update UI
+    const updatedUsers = {};
+    Object.keys(queueUsers).forEach(queueId => {
+      updatedUsers[queueId] = queueUsers[queueId].map(u =>
+        u.tag === tag ? { ...u, completed: true } : u
+      );
+    });
+    setQueueUsers(updatedUsers);
+  } catch (err) {
+    console.error("Error marking complete:", err);
+  }
+};
+
+// Remove user
+const handleRemove = async (tag) => {
+  try {
+    await axios.delete(`${import.meta.env.VITE_API_URL}/queues/user/${tag}`);
+
+    // Update UI
+    const updatedUsers = {};
+    Object.keys(queueUsers).forEach(queueId => {
+      updatedUsers[queueId] = queueUsers[queueId].filter(u => u.tag !== tag);
+    });
+    setQueueUsers(updatedUsers);
+  } catch (err) {
+    console.error("Error removing user:", err);
+  }
+};
 
 
-  // ✅ Drag logic
+
+
+  // 🎯 Drag logic (reorder within same queue)
   const handleDragStart = (queueId, user) => setDraggingUser({ queueId, user });
-  const handleDrop = (targetQueueId, targetIndex) => {
-    if (!draggingUser) return;
-    const { queueId: sourceQueueId, user } = draggingUser;
+  const handleDrop = (queueId, targetIndex) => {
+    if (!draggingUser || draggingUser.queueId !== queueId) return;
 
-    const sourceUsers = [...(queueUsers[sourceQueueId] || [])];
-    const targetUsers = [...(queueUsers[targetQueueId] || [])];
+    const users = [...(queueUsers[queueId] || [])];
+    const draggedIndex = users.findIndex((u) => u.token === draggingUser.user.token);
+    const [movedUser] = users.splice(draggedIndex, 1);
+    users.splice(targetIndex, 0, movedUser);
 
-    const updatedSource = sourceUsers.filter((u) => u.token !== user.token);
-    targetUsers.splice(targetIndex, 0, user);
-
-    updateQueueUsers(sourceQueueId, updatedSource);
-    updateQueueUsers(targetQueueId, targetUsers);
+    updateQueueUsers(queueId, users);
     setDraggingUser(null);
   };
 
-  // ✅ Queue actions
-  const handleRemove = (queueId, token) => {
-    const updated = (queueUsers[queueId] || []).filter((u) => u.token !== token);
-    updateQueueUsers(queueId, updated);
-  };
-
-  const handleComplete = (queueId, token) => {
-    const updated = (queueUsers[queueId] || []).map((u) =>
-      u.token === token ? { ...u, completed: true } : u
-    );
-    updateQueueUsers(queueId, updated);
-  };
-
-  const handleMoveBack = (queueId, token) => {
-    const users = [...(queueUsers[queueId] || [])];
-    const index = users.findIndex((u) => u.token === token);
-    if (index < users.length - 1) {
-      [users[index], users[index + 1]] = [users[index + 1], users[index]];
-      updateQueueUsers(queueId, users);
-    }
-  };
 
   const getPriorityColor = (priority) => {
     switch (priority) {
@@ -92,111 +147,103 @@ export default function DashboardStats() {
     }
   };
 
-  // ✅ JSX Rendering
+  // 🧱 Render UI
   return (
     <div className="p-6">
       <h2 className="text-3xl font-bold mb-8 text-gray-800">Queue Dashboard</h2>
 
       {queues.length === 0 ? (
-        <p className="text-gray-600">No queues found. Please create one first.</p>
+        <p className="text-gray-600">No queues found.</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           {queues.map((q) => (
-            <div
-              key={q._id}
-              className="bg-white p-4 rounded-2xl shadow-md border border-gray-100"
-            >
+            <div key={q._id} className="bg-white p-4 rounded-2xl shadow-md border border-gray-100">
               <h3 className="text-xl font-semibold mb-2 text-blue-700">{q.queueName}</h3>
               <p className="text-gray-600 mb-4">{q.description}</p>
 
-              <div className="space-y-2">
-                {(queueUsers[q._id] || []).length === 0 ? (
-                  <p className="text-gray-500 text-sm italic">No users yet.</p>
-                ) : (
-                  (queueUsers[q._id] || []).map((u, i) => (
-                    <div
-                      key={u.token}
-                      draggable
-                      onDragStart={() => handleDragStart(q._id, u)}
-                      onDrop={() => handleDrop(q._id, i)}
-                      onDragOver={(e) => e.preventDefault()}
-                      onMouseEnter={() => setHoveredUser(u.token)}
-                      onMouseLeave={() => setHoveredUser(null)}
-                      className={`group border rounded-lg px-4 py-3 flex flex-col justify-between transition-all duration-300 ease-in-out transform hover:scale-[1.01] cursor-grab overflow-hidden ${getPriorityColor(
-                        u.priority
-                      )} ${u.completed ? "opacity-60" : ""}`}
-                    >
-                      {/* Main row - always visible */}
-                      <div className="flex justify-between items-center">
-                        <div className="flex flex-col">
-                          <span className="font-semibold text-gray-800">
-                            {i + 1}. {u.name || "Anonymous"}
-                          </span>
-                          <span className="text-xs text-gray-600 truncate">
-                            {u.purpose || "No details"} — {u.notificationMode}: {u.contact}
-                          </span>
-                        </div>
-                        <ChevronDown
-                          size={16}
-                          className={`text-gray-500 transition-transform ${
-                            hoveredUser === u.token ? "rotate-180" : ""
-                          }`}
-                        />
+              {(queueUsers[q._id] || []).length === 0 ? (
+                <p className="text-gray-500 text-sm italic">No users yet.</p>
+              ) : (
+                (queueUsers[q._id] || []).map((u, i) => (
+                  <div
+                    key={u.token}
+                    draggable
+                    onDragStart={() => handleDragStart(q._id, u)}
+                    onDrop={() => handleDrop(q._id, i)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onMouseEnter={() => setHoveredUser(u.token)}
+                    onMouseLeave={() => setHoveredUser(null)}
+                    className={`group border rounded-lg px-4 py-3 flex flex-col justify-between transition-all duration-300 hover:scale-[1.01] cursor-grab ${getPriorityColor(
+                      u.priority
+                    )} ${u.completed ? "opacity-60" : ""}`}
+                  >
+                    <div className="flex justify-between items-center">
+                      <div className="flex flex-col">
+                        <span className="font-semibold text-gray-800">
+                          {i + 1}. {u.name || "Anonymous"}
+                        </span>
+                        <span className="text-xs text-gray-600">
+                          {u.notificationMode}: {u.contact}
+                        </span>
                       </div>
-
-                      {/* Hover-expanded section */}
-                      <div
-                        className={`transition-all duration-300 overflow-hidden ${
-                          hoveredUser === u.token
-                            ? "max-h-40 mt-2 opacity-100"
-                            : "max-h-0 opacity-0"
+                      <ChevronDown
+                        size={16}
+                        className={`text-gray-500 transition-transform ${
+                          hoveredUser === u.token ? "rotate-180" : ""
                         }`}
-                      >
-                        <div className="text-xs text-gray-700 bg-white rounded-lg p-2 border border-gray-200 shadow-sm">
-                          <p><strong>Tag:</strong> {u.tag || "N/A"}</p>
-                          <p>
-                            <strong>Preferred Slot:</strong>{" "}
-                            {u.preferredStart || "N/A"} - {u.preferredEnd || "N/A"}
-                          </p>
-                          <p>
-                            <strong>Joined At:</strong>{" "}
-                            {u.joinedAt ? new Date(u.joinedAt).toLocaleTimeString() : "N/A"}
-                          </p>
-                          <p><strong>Priority:</strong> {u.priority}</p>
-                        </div>
-                      </div>
-
-                      {/* Hover Actions */}
-                      <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition mt-2">
-                        <button title="Notify" className="p-1 bg-blue-100 rounded hover:bg-blue-200">
-                          <Bell size={16} className="text-blue-700" />
-                        </button>
-                        <button
-                          title="Move Back"
-                          onClick={() => handleMoveBack(q._id, u.token)}
-                          className="p-1 bg-yellow-100 rounded hover:bg-yellow-200"
-                        >
-                          <ArrowLeftRight size={16} className="text-yellow-700" />
-                        </button>
-                        <button
-                          title="Mark Completed"
-                          onClick={() => handleComplete(q._id, u.token)}
-                          className="p-1 bg-green-100 rounded hover:bg-green-200"
-                        >
-                          <CheckCircle size={16} className="text-green-700" />
-                        </button>
-                        <button
-                          title="Remove"
-                          onClick={() => handleRemove(q._id, u.token)}
-                          className="p-1 bg-red-100 rounded hover:bg-red-200"
-                        >
-                          <XCircle size={16} className="text-red-700" />
-                        </button>
-                      </div>
+                      />
                     </div>
-                  ))
-                )}
-              </div>
+
+                    {hoveredUser === u.token && (
+                      <div className="text-xs text-gray-700 bg-white mt-2 rounded-lg p-2 border border-gray-200 shadow-sm">
+                        <p><strong>Preferred Slot:</strong> {u.preferredStart} - {u.preferredEnd}</p>
+                        <p><strong>Joined:</strong> {new Date(u.joinedAt).toLocaleTimeString()}</p>
+                        <p><strong>Priority:</strong> {u.priority}</p>
+                      </div>
+                    )}
+
+                    <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition mt-2">
+                      <button
+                        title="Notify"
+                        onClick={() => handleNotify(u.tag)}
+                        className="p-1 bg-blue-100 rounded hover:bg-blue-200"
+                      >
+                        <Bell size={16} className="text-blue-700" />
+                      </button>
+                      
+                     <button
+                        title="Move Front"
+                        onClick={() => handleMoveFront(q._id, u.tag)}
+                        className="p-1 bg-purple-100 rounded hover:bg-purple-200"
+                      >
+                        <ArrowUp size={16} className="text-blue-700" />
+                      </button>
+                      <button
+                        title="Move Back"
+                        onClick={() => handleMoveBack(q._id, u.tag)}
+                        className="p-1 bg-purple-100 rounded hover:bg-purple-200"
+                      >
+                        <ArrowDown size={16} className="text-blue-700" />
+                      </button>
+
+                      <button
+                        title="Mark Completed"
+                        onClick={() => handleComplete(u.tag)}
+                        className="p-1 bg-green-100 rounded hover:bg-green-200"
+                      >
+                        <CheckCircle size={16} className="text-green-700" />
+                      </button>
+                      <button
+                        title="Remove"
+                        onClick={() => handleRemove(u.tag)}
+                        className="p-1 bg-red-100 rounded hover:bg-red-200"
+                      >
+                        <XCircle size={16} className="text-red-700" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           ))}
         </div>

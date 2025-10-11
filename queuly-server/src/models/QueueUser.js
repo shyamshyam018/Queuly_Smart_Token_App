@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 const queueUserSchema = new mongoose.Schema({
@@ -13,6 +14,7 @@ const queueUserSchema = new mongoose.Schema({
   preferredEnd: { type: String },
   completed: { type: Boolean, default: false },
   joinedAt: { type: Date, default: Date.now },
+  order: { type: Number, default: 0 },
 });
 
 export default mongoose.model("QueueUser", queueUserSchema);

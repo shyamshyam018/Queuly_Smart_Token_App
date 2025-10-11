@@ -59,7 +59,6 @@ export default function QueueStatusCard({ user, stats, onLeave, onComplete, onPr
   };
 
   // ❌ Leave queue
-  // ❌ Leave queue (with saving to localStorage)
 const handleLeave = async () => {
   if (!refreshedUser) return;
   setLoading(true);
