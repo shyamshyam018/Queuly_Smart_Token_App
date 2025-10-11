@@ -8,8 +8,11 @@ import queueRoutes from "./routes/queueRoutes.js";
 
 
 
+
+
 dotenv.config();
 connectDB();
+
 
 const app = express();
 app.use(cors());

@@ -2,6 +2,9 @@ import express from "express";
 import Queue from "../models/Queue.js";
 import QueueUser from "../models/QueueUser.js";
 import { createQueue, getQueues, getQueuesWithUsers } from "../controllers/queueController.js";
+import { sendEmail, sendSMS  } from "../utils/notification.js";
+
+
 
 const router = express.Router();
 
@@ -260,21 +263,54 @@ router.delete("/user/:tag", async (req, res) => {
   }
 });
 
-// POST notify user by tag (mock notification)
+
+
+
+
+
+// Admin triggers this
 router.post("/user/:tag/notify", async (req, res) => {
+  const { tag } = req.params;
+  const { message, advanceMinutes } = req.body; // optional message & advance reminder
+
   try {
-    const { tag } = req.params;
     const user = await QueueUser.findOne({ tag });
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
-    // Mock notification logic
-    console.log(`User ${tag} notified`);
-    res.json({ success: true, message: "User notified" });
+    // Immediate notification
+    const finalMessage = message || `⏰ Hi ${user.name}, your slot starts at ${user.preferredStart}`;
+    
+    if (user.notificationMode === "call" || user.notificationMode === "both") {
+      await sendSMS({ to: user.contactPhone, message: finalMessage });
+    }
+
+    if (user.notificationMode === "text" || user.notificationMode === "both") {
+      await sendEmail({ to: user.contactEmail, subject: "Queue Notification", text: finalMessage });
+    }
+
+    // Optional advance reminder scheduling
+    if (advanceMinutes && user.preferredStart) {
+      const [hour, min] = user.preferredStart.split(":").map(Number);
+      const notifyTime = new Date();
+      notifyTime.setHours(hour, min - advanceMinutes, 0, 0);
+
+      const delay = notifyTime - new Date();
+      if (delay > 0) {
+        setTimeout(async () => {
+          const reminderMessage = `Reminder: Hi ${user.name}, your slot starts in ${advanceMinutes} minutes at ${user.preferredStart}`;
+          if (user.notificationMode === "call" || user.notificationMode === "both") await sendSMS({ to: user.contactPhone, message: reminderMessage });
+          if (user.notificationMode === "text" || user.notificationMode === "both") await sendEmail({ to: user.contactEmail, subject: "Queue Reminder", text: reminderMessage });
+        }, delay);
+      }
+    }
+
+    res.status(200).json({ success: true, message: `User ${user.name} notified.` });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ success: false, message: "Server error", error: err.message });
+    res.status(500).json({ success: false, message: "Server error" });
   }
 });
+
 
 
 

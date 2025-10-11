@@ -1,10 +1,10 @@
-
 import mongoose from "mongoose";
 
 const queueUserSchema = new mongoose.Schema({
   queueId: { type: mongoose.Schema.Types.ObjectId, ref: "Queue", required: true },
   name: { type: String, default: "Anonymous" },
-  contact: { type: String },
+  contactEmail: { type: String },      
+  contactPhone: { type: String },      
   purpose: { type: String },
   tag: { type: String, required: true },
   token: { type: String, required: true },
