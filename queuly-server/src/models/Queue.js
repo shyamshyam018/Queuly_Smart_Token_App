@@ -10,6 +10,13 @@ const queueSchema = new mongoose.Schema({
   notifyType: { type: String, default: "call" },
   priority: { type: String, default: "normal" },
   qrValue: { type: String },
+
+  location: {
+    latitude: { type: Number },
+    longitude: { type: Number },
+    address: { type: String }, 
+  },
+
   createdAt: { type: Date, default: Date.now },
 });
 
