@@ -1,8 +1,7 @@
 import twilio from "twilio";
-import dotenv from "dotenv";
 
-dotenv.config(); 
 
+require('dotenv').config();
 // -------- TWILIO --------
 const client = twilio(
   process.env.TWILIO_ACCOUNT_SID,
