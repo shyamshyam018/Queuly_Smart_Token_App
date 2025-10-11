@@ -3,6 +3,7 @@ import Queue from "../models/Queue.js";
 import QueueUser from "../models/QueueUser.js";
 import { createQueue, getQueues, getQueuesWithUsers } from "../controllers/queueController.js";
 import { sendSMS , makeCall  } from "../utils/notification.js";
+import { generateOptimizedQueue } from "../utils/queuePrioritizer.js";
 
 
 
@@ -14,6 +15,22 @@ router.get("/", getQueues);          // Get all queues
 router.get("/with-users", getQueuesWithUsers); // Get all queues with users
 
 // --- User / Public Routes ---
+
+
+// POST /api/queues/:queueId/optimize
+router.post("/:queueId/optimize", async (req, res) => {
+  try {
+    const { queueId } = req.params;
+    const { queueLocation } = req.body; // { lat, lng }
+
+    const optimizedUsers = await generateOptimizedQueue(queueId, queueLocation);
+
+    res.json({ success: true, optimizedUsers });
+  } catch (err) {
+    console.error("Optimization error:", err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
 
 
 // PATCH queue by ID

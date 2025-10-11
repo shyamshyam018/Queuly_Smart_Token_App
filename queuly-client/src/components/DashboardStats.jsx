@@ -166,6 +166,25 @@ const handleRemove = async (tag) => {
             <div key={q._id} className="bg-white p-4 rounded-2xl shadow-md border border-gray-100">
               <h3 className="text-xl font-semibold mb-2 text-blue-700">{q.queueName}</h3>
               <p className="text-gray-600 mb-4">{q.description}</p>
+              <button
+                onClick={async () => {
+                  try {
+                    const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/queues/${queue._id}/optimize`, {
+                      queueLocation: { lat: queue.lat, lng: queue.lng },
+                    });
+                    if (res.data.success) {
+                      alert("Queue optimized successfully!");
+                      console.log(res.data.optimizedUsers);
+                    }
+                  } catch (err) {
+                    console.error("Optimization failed:", err);
+                    alert("Failed to optimize queue");
+                  }
+                }}
+                className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+              >
+                ⚙️ Optimize Queue
+              </button>
 
               {(queueUsers[q._id] || []).length === 0 ? (
                 <p className="text-gray-500 text-sm italic">No users yet.</p>
