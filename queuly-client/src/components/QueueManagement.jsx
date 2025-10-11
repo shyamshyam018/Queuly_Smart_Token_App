@@ -91,9 +91,8 @@ export default function QueueManagement() {
                 <p><span className="font-semibold">Priority:</span> {q.priority}</p>
                 <p><span className="font-semibold">Created:</span> {new Date(q.createdAt).toLocaleDateString()}</p>
               </div>
-
               <QRCode 
-                value={q.qrValue || `${window.location.origin}/join/${q._id}`} 
+                value={q.qrValue || `${import.meta.env.VITE_FRONTEND_URL}/join/${q._id}`} 
                 size={140} 
                 className="mb-2"
               />
