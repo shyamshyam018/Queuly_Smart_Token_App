@@ -12,7 +12,7 @@ export default function DashboardStats() {
   useEffect(() => {
     const fetchQueues = async () => {
       try {
-        const { data } = await axios.get(`${import.meta.env.VITE_API_URL}/queues/with-users`);
+        const { data } = await axios.get(`${import.meta.env.VITE_API_URL}/api/queues/with-users`);
         setQueues(data.queues || []);
 
         const usersObj = {};
@@ -34,7 +34,7 @@ export default function DashboardStats() {
 
   // Persist new order to backend
   try {
-    await axios.patch(`${import.meta.env.VITE_API_URL}/queues/${queueId}/users/reorder`, {
+    await axios.patch(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/users/reorder`, {
       orderedUsers: updatedUsers.map((u, index) => ({
         tag: u.tag,
         order: index + 1,
@@ -48,7 +48,7 @@ export default function DashboardStats() {
 // ✅ Move Back
 const handleMoveBack = async (queueId, tag) => {
   try {
-    await axios.patch(`${import.meta.env.VITE_API_URL}/queues/${queueId}/users/${tag}/move-back`);
+    await axios.patch(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/users/${tag}/move-back`);
     // Update UI immediately
     const updated = [...(queueUsers[queueId] || [])];
     const index = updated.findIndex(u => u.tag === tag);
@@ -62,7 +62,7 @@ const handleMoveBack = async (queueId, tag) => {
 // ✅ Move Front
 const handleMoveFront = async (queueId, tag) => {
   try {
-    await axios.patch(`${import.meta.env.VITE_API_URL}/queues/${queueId}/users/${tag}/move-front`);
+    await axios.patch(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/users/${tag}/move-front`);
     const updated = [...(queueUsers[queueId] || [])];
     const index = updated.findIndex(u => u.tag === tag);
     if (index > 0) [updated[index], updated[index - 1]] = [updated[index - 1], updated[index]];
@@ -78,7 +78,7 @@ const handleNotify = async (tag) => {
   const advanceMinutes = parseInt(prompt("Notify how many minutes before? (leave blank for none)")) || undefined;
 
   try {
-    await axios.post(`${import.meta.env.VITE_API_URL}/queues/user/${tag}/notify`, { message, advanceMinutes });
+    await axios.post(`${import.meta.env.VITE_API_URL}/api/queues/user/${tag}/notify`, { message, advanceMinutes });
     alert(`User ${tag} has been notified!`);
   } catch (err) {
     console.error("Notify error:", err);
@@ -91,7 +91,7 @@ const handleNotify = async (tag) => {
 // Mark Complete
 const handleComplete = async (tag) => {
   try {
-    await axios.patch(`${import.meta.env.VITE_API_URL}/queues/user/${tag}`, { completed: true });
+    await axios.patch(`${import.meta.env.VITE_API_URL}/api/queues/user/${tag}`, { completed: true });
 
     // Update UI
     const updatedUsers = {};
@@ -109,7 +109,7 @@ const handleComplete = async (tag) => {
 // Remove user
 const handleRemove = async (tag) => {
   try {
-    await axios.delete(`${import.meta.env.VITE_API_URL}/queues/user/${tag}`);
+    await axios.delete(`${import.meta.env.VITE_API_URL}/api/queues/user/${tag}`);
 
     // Update UI
     const updatedUsers = {};

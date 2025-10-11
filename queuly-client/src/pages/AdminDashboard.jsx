@@ -15,7 +15,7 @@ export default function AdminDashboard() {
   useEffect(() => {
   const fetchQueues = async () => {
     try {
-      const { data } = await axios.get(`${import.meta.env.VITE_API_URL}/queues`, {
+      const { data } = await axios.get(`${import.meta.env.VITE_API_URL}/api/queues`, {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
       });
       if (data.success) setQueues(data.queues);

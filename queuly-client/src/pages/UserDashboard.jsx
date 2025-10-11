@@ -14,7 +14,7 @@ export default function UserDashboard() {
   useEffect(() => {
   const fetchQueue = async () => {
     try {
-      const { data } = await axios.get(`${import.meta.env.VITE_API_URL}/queues`);
+      const { data } = await axios.get(`${import.meta.env.VITE_API_URL}/api/queues`);
       const current = data.queues.find((q) => q._id === queueId);
       setQueue(current);
     } catch (err) {

@@ -25,10 +25,10 @@ export default function QueueJoinForm({ queueId, onJoin }) {
   useEffect(() => {
     const fetchQueue = async () => {
       try {
-        const { data: queueData } = await axios.get(`${import.meta.env.VITE_API_URL}/queues/${queueId}`);
+        const { data: queueData } = await axios.get(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}`);
         if (queueData.success) setQueue(queueData.queue);
 
-        const { data: usersData } = await axios.get(`${import.meta.env.VITE_API_URL}/queues/${queueId}/users`);
+        const { data: usersData } = await axios.get(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/users`);
         if (usersData.success) setUsers(usersData.users);
       } catch (err) {
         console.error(err);
@@ -155,7 +155,7 @@ export default function QueueJoinForm({ queueId, onJoin }) {
     };
 
     try {
-      const response = await axios.post(`${import.meta.env.VITE_API_URL}/queues/${queueId}/users`, userData);
+      const response = await axios.post(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/users`, userData);
       if (response.status === 201) {
         onJoin(userData);
         setUsers(prev => [...prev, userData]); // update local analytics

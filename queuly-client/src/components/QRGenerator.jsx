@@ -27,7 +27,7 @@ export default function QRGenerator({ setQueues }) {
       if (!editId) return;
 
       try {
-        const { data } = await axios.get(`${import.meta.env.VITE_API_URL}/queues/${editId}`);
+        const { data } = await axios.get(`${import.meta.env.VITE_API_URL}/api/queues/${editId}`);
         if (data.success) {
           setForm({
             queueName: data.queue.queueName,
@@ -42,7 +42,7 @@ export default function QRGenerator({ setQueues }) {
           setIsEditing(true);
 
           // Check if users joined
-          const userRes = await axios.get(`${import.meta.env.VITE_API_URL}/queues/${editId}/users`);
+          const userRes = await axios.get(`${import.meta.env.VITE_API_URL}/api/queues/${editId}/users`);
           if (userRes.data.users.length > 0) {
             setWarning(
               "⚠️ Users have already joined this queue. Editing may disrupt the queue’s functioning."
@@ -76,7 +76,7 @@ export default function QRGenerator({ setQueues }) {
       if (isEditing) {
         // 🧩 Edit mode
         const response = await axios.patch(
-          `${import.meta.env.VITE_API_URL}/queues/${editId}`,
+          `${import.meta.env.VITE_API_URL}/api/queues/${editId}`,
           form,
           { headers }
         );
@@ -88,7 +88,7 @@ export default function QRGenerator({ setQueues }) {
         }
       } else {
         // 🆕 Create mode
-        const response = await axios.post(`${import.meta.env.VITE_API_URL}/queues`, form, {
+        const response = await axios.post(`${import.meta.env.VITE_API_URL}/api/queues`, form, {
           headers,
         });
         data = response.data;

@@ -23,7 +23,7 @@ export default function QueueStatusCard({ user, stats, onLeave, onComplete, onPr
   const refreshUser = async () => {
     if (!refreshedUser?.tag) return;
     try {
-      const res = await axios.get(`${import.meta.env.VITE_API_URL}/queues/user/${refreshedUser.tag}`);
+      const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/queues/user/${refreshedUser.tag}`);
       if (res.data.success && res.data.user) {
         setRefreshedUser(res.data.user);
         setPreferredStart(res.data.user.preferredStart || "");
@@ -39,7 +39,7 @@ export default function QueueStatusCard({ user, stats, onLeave, onComplete, onPr
     if (!refreshedUser) return;
     setLoading(true);
     try {
-      const res = await axios.patch(`${import.meta.env.VITE_API_URL}/queues/user/${refreshedUser.tag}`, updateData);
+      const res = await axios.patch(`${import.meta.env.VITE_API_URL}/api/queues/user/${refreshedUser.tag}`, updateData);
       if (res.data.success && res.data.user) {
         if (updateData.priority && onPriorityChange) onPriorityChange(updateData.priority);
         if (updateData.completed && onComplete) onComplete(res.data.user);
@@ -63,7 +63,7 @@ const handleLeave = async () => {
   if (!refreshedUser) return;
   setLoading(true);
   try {
-    await axios.delete(`${import.meta.env.VITE_API_URL}/queues/user/${refreshedUser.tag}`);
+    await axios.delete(`${import.meta.env.VITE_API_URL}/api/queues/user/${refreshedUser.tag}`);
 
     // 🧾 Save to localStorage for record
     const leftHistory = JSON.parse(localStorage.getItem("leftQueues") || "[]");
@@ -112,7 +112,7 @@ const handleLeave = async () => {
 
   try {
     // Backend notification
-    await axios.post(`${import.meta.env.VITE_API_URL}/queues/user/${refreshedUser.tag}/notify`, { advanceMinutes });
+    await axios.post(`${import.meta.env.VITE_API_URL}/api/queues/user/${refreshedUser.tag}/notify`, { advanceMinutes });
     // ✅ Show browser notification immediately (for admin)
     notifyBrowser(`🔔 User ${refreshedUser.name} will be notified ${advanceMinutes} mins before their slot.`);
 

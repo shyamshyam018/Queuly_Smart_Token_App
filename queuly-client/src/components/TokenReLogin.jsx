@@ -15,7 +15,7 @@ export default function TokenReLogin({ queueId, onFetch }) {
 
     try {
       const { data } = await axios.get(
-        `${import.meta.env.VITE_API_URL}/queues/${queueId}/users/tag/${tag}`
+        `${import.meta.env.VITE_API_URL}/api/queues/${queueId}/users/tag/${tag}`
       );
 
       if (data.success && data.user) {

@@ -8,7 +8,7 @@ export default function QueueManagement() {
 
   const fetchQueues = async () => {
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/queues/with-users`);
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/queues/with-users`);
       const data = await res.json();
       if (data.success) {
         setQueues(data.queues);
