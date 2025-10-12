@@ -19,6 +19,64 @@ export const createQueue = async (req, res) => {
 };
 
 
+export const getQueueStats = async (req, res) => {
+  try {
+    const { queueId, userId } = req.params;
+
+    // 1️⃣ Fetch queue
+    const queue = await Queue.findById(queueId);
+    if (!queue) {
+      return res.status(404).json({ success: false, message: "Queue not found" });
+    }
+
+    // 2️⃣ Fetch active (not completed) users, sorted by `order`
+    const users = await QueueUser.find({ queueId, completed: false }).sort({ order: 1 });
+
+    if (!users || users.length === 0) {
+      return res.json({
+        success: true,
+        stats: {
+          peopleBefore: 0,
+          avgWait: `${queue.avgTime || 5} min`,
+          eta: "--:--",
+        },
+      });
+    }
+
+    // 3️⃣ Find the current user
+    const currentIndex = users.findIndex(u => u._id.toString() === userId);
+    if (currentIndex === -1) {
+      return res.status(404).json({ success: false, message: "User not found in this queue" });
+    }
+
+    const currentUser = users[currentIndex];
+
+    // 4️⃣ People before current user
+    const peopleBefore = currentIndex;
+
+    // 5️⃣ Average wait per person (default 5 minutes)
+    const avgWait = queue.avgTime || 5;
+
+    // 6️⃣ ETA calculation
+    const etaMinutes = peopleBefore * avgWait;
+    const eta = new Date(Date.now() + etaMinutes * 60000);
+    const etaFormatted = eta.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+    // 7️⃣ Respond with stats
+    return res.json({
+      success: true,
+      stats: {
+        peopleBefore,
+        avgWait: `${avgWait} min`,
+        eta: etaFormatted,
+      },
+    });
+  } catch (err) {
+    console.error("Error calculating queue stats:", err);
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
 
 // Get all queues
 export const getQueues = async (req, res) => {

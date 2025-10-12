@@ -1,25 +1,27 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Copy, Bell, Clock, Users, RefreshCw, Edit3, Check, XCircle } from "lucide-react";
 import axios from "axios";
 import { motion, AnimatePresence } from "framer-motion";
 
-export default function QueueStatusCard({ user, stats, onLeave, onComplete, onPriorityChange }) {
+export default function QueueStatusCard({ user, onLeave, onComplete, onPriorityChange }) {
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
   const [refreshedUser, setRefreshedUser] = useState(user);
   const [editingTime, setEditingTime] = useState(false);
-  const [preferredStart, setPreferredStart] = useState(user.preferredStart || "");
-  const [preferredEnd, setPreferredEnd] = useState(user.preferredEnd || "");
-  const [confirmLeave, setConfirmLeave] = useState(false); // ⚠️ Confirmation modal state
-  const [message, setMessage] = useState(null); // ✅ Animated toast message
+  const [preferredStart, setPreferredStart] = useState(user?.preferredStart || "");
+  const [preferredEnd, setPreferredEnd] = useState(user?.preferredEnd || "");
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [message, setMessage] = useState(null);
+  const [stats, setStats] = useState({ peopleBefore: 0, avgWait: "5 min", eta: "--:--" });
 
+  // 🔄 Copy Tag
   const handleCopy = () => {
     navigator.clipboard.writeText(refreshedUser.tag);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // 🔄 Refresh user info
+  // 🔄 Refresh user data
   const refreshUser = async () => {
     if (!refreshedUser?.tag) return;
     try {
@@ -34,7 +36,7 @@ export default function QueueStatusCard({ user, stats, onLeave, onComplete, onPr
     }
   };
 
-  // 🧩 Patch user info
+  // 🧩 Update user fields
   const patchUser = async (updateData) => {
     if (!refreshedUser) return;
     setLoading(true);
@@ -43,12 +45,9 @@ export default function QueueStatusCard({ user, stats, onLeave, onComplete, onPr
       if (res.data.success && res.data.user) {
         if (updateData.priority && onPriorityChange) onPriorityChange(updateData.priority);
         if (updateData.completed && onComplete) onComplete(res.data.user);
-
-        // ✅ success messages
         if (updateData.priority) showMessage(`Priority updated to ${updateData.priority.toUpperCase()}`);
         if (updateData.completed) showMessage("✅ Queue completed successfully!");
         if (updateData.preferredStart || updateData.preferredEnd) showMessage("🕐 Preferred time updated!");
-
         await refreshUser();
       }
     } catch (err) {
@@ -59,36 +58,32 @@ export default function QueueStatusCard({ user, stats, onLeave, onComplete, onPr
   };
 
   // ❌ Leave queue
-const handleLeave = async () => {
-  if (!refreshedUser) return;
-  setLoading(true);
-  try {
-    await axios.delete(`${import.meta.env.VITE_API_URL}/api/queues/user/${refreshedUser.tag}`);
+  const handleLeave = async () => {
+    if (!refreshedUser) return;
+    setLoading(true);
+    try {
+      await axios.delete(`${import.meta.env.VITE_API_URL}/api/queues/user/${refreshedUser.tag}`);
+      const leftHistory = JSON.parse(localStorage.getItem("leftQueues") || "[]");
+      leftHistory.push({
+        tag: refreshedUser.tag,
+        token: refreshedUser.token,
+        leftAt: new Date().toISOString(),
+        priority: refreshedUser.priority,
+      });
+      localStorage.setItem("leftQueues", JSON.stringify(leftHistory));
 
-    // 🧾 Save to localStorage for record
-    const leftHistory = JSON.parse(localStorage.getItem("leftQueues") || "[]");
-    leftHistory.push({
-      tag: refreshedUser.tag,
-      token: refreshedUser.token,
-      leftAt: new Date().toISOString(),
-      priority: refreshedUser.priority,
-    });
-    localStorage.setItem("leftQueues", JSON.stringify(leftHistory));
+      if (onLeave) onLeave(refreshedUser.tag);
+      showMessage("❌ You have left the queue.");
+      setRefreshedUser(null);
+    } catch (err) {
+      console.error("Error leaving queue:", err);
+      showMessage("⚠️ Could not leave queue.");
+    }
+    setConfirmLeave(false);
+    setLoading(false);
+  };
 
-    // 🔄 Update parent + UI
-    if (onLeave) onLeave(refreshedUser.tag);
-    showMessage("❌ You have left the queue.");
-    setRefreshedUser(null);
-  } catch (err) {
-    console.error("Error leaving queue:", err);
-    showMessage("⚠️ Could not leave queue.");
-  }
-  setConfirmLeave(false);
-  setLoading(false);
-};
-
-
-  // 🕐 Save preferred slot changes
+  // 🕐 Save preferred slot
   const handleSaveTime = async () => {
     await patchUser({ preferredStart, preferredEnd });
     setEditingTime(false);
@@ -103,32 +98,45 @@ const handleLeave = async () => {
     }
   };
 
-
-  // 🔔 Reminder/Notify
+  // 🔔 Set Reminder
   const handleNotify = async () => {
-  const minutes = prompt("Enter reminder time in minutes before slot (e.g., 5, 10, 30):");
-  const advanceMinutes = parseInt(minutes);
-  if (isNaN(advanceMinutes)) return alert("Invalid number");
+    const minutes = prompt("Enter reminder time in minutes before slot (e.g., 5, 10, 30):");
+    const advanceMinutes = parseInt(minutes);
+    if (isNaN(advanceMinutes)) return alert("Invalid number");
+    try {
+      await axios.post(`${import.meta.env.VITE_API_URL}/api/queues/user/${refreshedUser.tag}/notify`, { advanceMinutes });
+      notifyBrowser(`🔔 Reminder set for ${advanceMinutes} mins before your slot.`);
+      showMessage(`🔔 Reminder set for ${advanceMinutes} mins before slot.`);
+    } catch (err) {
+      console.error(err);
+      showMessage("⚠️ Failed to notify user.");
+    }
+  };
 
-  try {
-    // Backend notification
-    await axios.post(`${import.meta.env.VITE_API_URL}/api/queues/user/${refreshedUser.tag}/notify`, { advanceMinutes });
-    // ✅ Show browser notification immediately (for admin)
-    notifyBrowser(`🔔 User ${refreshedUser.name} will be notified ${advanceMinutes} mins before their slot.`);
-
-    showMessage(`🔔 Reminder set for ${advanceMinutes} mins before slot.`);
-  } catch (err) {
-    console.error(err);
-    showMessage("⚠️ Failed to notify user.");
-  }
-};
-
-
-  // ✅ Toast message handler
+  // ✅ Toast message
   const showMessage = (msg) => {
     setMessage(msg);
     setTimeout(() => setMessage(null), 2500);
   };
+
+  // 📊 Fetch queue stats periodically
+  useEffect(() => {
+    const fetchStats = async () => {
+      if (!refreshedUser?.queueId || !refreshedUser?._id) return;
+      try {
+        const res = await axios.get(
+          `${import.meta.env.VITE_API_URL}/api/queues/${refreshedUser.queueId}/stats/${refreshedUser._id}`
+        );
+        if (res.data.success) setStats(res.data.stats);
+      } catch (err) {
+        console.error("Failed to fetch queue stats:", err);
+      }
+    };
+
+    fetchStats();
+    const interval = setInterval(fetchStats, 15000);
+    return () => clearInterval(interval);
+  }, [refreshedUser]);
 
   if (!refreshedUser)
     return (
@@ -140,7 +148,7 @@ const handleLeave = async () => {
   return (
     <div className="flex justify-center items-center min-h-screen bg-gradient-to-b from-gray-100 to-gray-200 p-4 relative">
 
-      {/* ✅ Animated Toast */}
+      {/* ✅ Toast */}
       <AnimatePresence>
         {message && (
           <motion.div
@@ -231,7 +239,7 @@ const handleLeave = async () => {
           </div>
           <div className="bg-gray-50 rounded-lg p-3 flex flex-col items-center">
             <Clock className="text-blue-500 mb-1" size={20} />
-            <strong>{stats?.eta || "12:30 PM"}</strong>
+            <strong>{stats?.eta || "--:--"}</strong>
             <span>ETA</span>
           </div>
         </div>
@@ -245,7 +253,7 @@ const handleLeave = async () => {
           <Bell size={18} /> Set Reminder
         </button>
 
-        {/* Priority Actions */}
+        {/* Priority Buttons */}
         <div className="flex justify-between mb-3">
           <button
             disabled={loading}

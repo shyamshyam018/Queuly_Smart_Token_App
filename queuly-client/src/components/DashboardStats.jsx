@@ -35,6 +35,26 @@ export default function DashboardStats() {
     fetchQueues();
   }, []);
 
+  
+
+const fetchUserStats = async () => {
+  const allStats = {};
+
+  for (const queue of queues) {
+    const users = queueUsers[queue._id] || [];
+    allStats[queue._id] = {};
+
+    for (const user of users) {
+      const stats = await fetchUserStats(queue._id, user._id || user.tag); // depends on your backend key
+      allStats[queue._id][user.tag] = stats;
+    }
+  }
+
+  return allStats;
+};
+
+
+
   // 🧩 Helper to update + persist reorder
   const updateQueueUsers = async (queueId, updatedUsers) => {
     setQueueUsers((prev) => ({ ...prev, [queueId]: updatedUsers }));
@@ -91,6 +111,18 @@ export default function DashboardStats() {
     }
   };
 
+  const handleNotifyTop = async (queueId) => {
+  try {
+    const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/notify-top`);
+    alert(`User ${res.data.message} has been notified!`);
+    
+  } catch (err) {
+    console.error(err);
+    alert("Failed to notify top user");
+  }
+};
+
+
   // ✅ Mark Complete
   const handleComplete = async (tag) => {
     try {
@@ -123,8 +155,10 @@ export default function DashboardStats() {
 
   // ⚙️ Optimize Queue
   useEffect(() => {
-  fetchQueues();
+  const interval = setInterval(() => fetchUserStats(), 10000); // refresh every 10 sec
+  return () => clearInterval(interval);
 }, []);
+
 
 // Also call fetchQueues after optimize
 const handleOptimizeQueue = async (queueId) => {
@@ -150,8 +184,8 @@ const handleOptimizeQueue = async (queueId) => {
       { queueLocation: currentLocation }
     );
 
-    if (data.success && data.optimizedUsers) {
-      setQueueUsers((prev) => ({ ...prev, [queueId]: data.optimizedUsers }));
+    if (data.success) {
+      await fetchQueues(); // ✅ Re-fetch to get updated stats + order
       alert("✅ Queue optimized successfully!");
     }
   } catch (err) {
@@ -161,14 +195,14 @@ const handleOptimizeQueue = async (queueId) => {
 };
 
 
+
+
   // 🔄 Revert Queue
   const handleRevertQueue = async (queueId) => {
   try {
     const { data } = await axios.post(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/revert`);
     if (data.success) {
-      // fetch original users
-      const usersRes = await axios.get(`${import.meta.env.VITE_API_URL}/api/queues/${queueId}/users`);
-      setQueueUsers((prev) => ({ ...prev, [queueId]: usersRes.data.users || [] }));
+      await fetchQueues(); // ✅ Re-fetch original order & recalculated ETA
       alert("✅ Queue reverted to original order!");
     }
   } catch (err) {
@@ -176,6 +210,8 @@ const handleOptimizeQueue = async (queueId) => {
     alert("Failed to revert queue. Check server logs.");
   }
 };
+
+
 
 
   // 🎯 Drag logic
@@ -214,6 +250,7 @@ const handleOptimizeQueue = async (queueId) => {
 
               <button onClick={() => handleOptimizeQueue(q._id)} className="bg-green-500 text-white px-3 py-1 rounded-lg">Optimize</button>
               <button onClick={() => handleRevertQueue(q._id)} className="bg-gray-500 text-white px-3 py-1 rounded-lg ml-2">Revert</button>
+              <button onClick={() => handleNotifyTop(q._id)} className="bg-blue-500 text-white px-3 py-1 rounded-lg ml-2">Notify Top 2 Users 🔔</button>
 
               {(queueUsers[q._id] || []).length === 0 ? (
                 <p className="text-gray-500 text-sm italic">No users yet.</p>

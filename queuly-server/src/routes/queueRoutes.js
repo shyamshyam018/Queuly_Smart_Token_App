@@ -2,7 +2,7 @@ import express from "express";
 import Queue from "../models/Queue.js";
 import { generateOptimizedQueue } from "../helpers/generateOptimizedQueue.js";
 import QueueUser from "../models/QueueUser.js";
-import { createQueue, getQueues, getQueuesWithUsers } from "../controllers/queueController.js";
+import { createQueue, getQueues, getQueuesWithUsers , getQueueStats  } from "../controllers/queueController.js";
 import { sendSMS , makeCall  } from "../utils/notification.js";
 
 
@@ -11,9 +11,10 @@ import { sendSMS , makeCall  } from "../utils/notification.js";
 const router = express.Router();
 
 // --- Admin Routes ---
-router.post("/", createQueue);       // Create queue
-router.get("/", getQueues);          // Get all queues
-router.get("/with-users", getQueuesWithUsers); // Get all queues with users
+router.post("/", createQueue);     
+router.get("/", getQueues);         
+router.get("/with-users", getQueuesWithUsers); 
+router.get("/:queueId/stats/:userId", getQueueStats);
 
 // --- User / Public Routes ---
 router.post("/:queueId/revert", async (req, res) => {
@@ -41,13 +42,25 @@ router.post("/:queueId/optimize", async (req, res) => {
     const { queueId } = req.params;
     const { queueLocation } = req.body || {};
 
+    // Generate optimized order
     const optimizedUsers = await generateOptimizedQueue(queueId, queueLocation);
-    res.json({ success: true, optimizedUsers });
+
+    // Persist new order in DB
+    for (let i = 0; i < optimizedUsers.length; i++) {
+      await QueueUser.findByIdAndUpdate(optimizedUsers[i]._id, {
+        order: i + 1
+      });
+    }
+
+    // Return updated state (for both Admin & User views)
+    const allUsers = await QueueUser.find({ queueId }).sort({ order: 1 });
+    res.json({ success: true, optimizedUsers: allUsers });
   } catch (err) {
     console.error("Optimization error:", err);
     res.status(500).json({ success: false, message: err.message });
   }
 });
+
 
 
 
@@ -372,6 +385,50 @@ router.post("/user/:tag/notify", async (req, res) => {
 });
 
 
+// --- Notify Top 2 Users in Queue ---
+router.post("/:queueId/notify-top", async (req, res) => {
+  try {
+    const { queueId } = req.params;
+
+    // Fetch top 2 users by order
+    const topUsers = await QueueUser.find({ queueId, completed: false })
+      .sort({ order: 1 })
+      .limit(2);
+
+    if (!topUsers.length) {
+      return res.status(404).json({ success: false, message: "No active users in this queue." });
+    }
+
+    const notifyResults = [];
+
+    for (let i = 0; i < topUsers.length; i++) {
+      const user = topUsers[i];
+      const position = i === 0 ? "You’re up now!" : "You’re next in line!";
+      const message = `🔔 Hi ${user.name}, ${position} Please be ready.`;
+
+      // Send based on preferred mode
+      if (user.notificationMode === "call" || user.notificationMode === "both") {
+        await makeCall({ to: user.contactPhone, message });
+      }
+
+      if (user.notificationMode === "text" || user.notificationMode === "both") {
+        await sendSMS({ to: user.contactPhone, message });
+      }
+
+      notifyResults.push({ tag: user.tag, name: user.name, notified: true });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `Top ${topUsers.length} users notified successfully.`,
+      notifiedUsers: notifyResults
+    });
+
+  } catch (err) {
+    console.error("Error notifying top users:", err);
+    res.status(500).json({ success: false, message: "Failed to notify top users", error: err.message });
+  }
+});
 
 
 
